@@ -32,15 +32,25 @@ export class PrismaCatalogRepository {
     this.prisma = prismaClient;
   }
 
+  #normalizeProductColor(rawColor) {
+    const clean = String(rawColor || '').trim().toLowerCase();
+    if (!clean || clean === 'ket-hop') return 'da-sac';
+    return clean;
+  }
+
   /**
    * Helper chuyen doi san pham sang DTO chuan tuong thich 100% ca camelCase va snake_case cho Frontend
    */
-  #mapProductToDTO(p) {
+  #mapProductToDTO(p, soldCountMap = null) {
     if (!p) return null;
     const validReviews = (p.reviews || []).filter(r => !r.is_hidden);
     const avgRating = validReviews.length > 0
       ? Math.round((validReviews.reduce((sum, r) => sum + r.rating, 0) / validReviews.length) * 10) / 10
       : null;
+    const normalizedColor = this.#normalizeProductColor(p.color);
+    const soldCount = soldCountMap
+      ? (soldCountMap.get(String(p.id)) || 0)
+      : (Number(p.soldCount ?? p.sold_count) || 0);
 
     return {
       id: p.id,
@@ -51,11 +61,13 @@ export class PrismaCatalogRepository {
       costPrice: p.cost_price,
       cost_price: p.cost_price,
       stock: p.stock,
+      soldCount,
+      sold_count: soldCount,
       image: p.image_url,
       image_url: p.image_url,
       description: p.description,
       badge: p.badge || '',
-      color: p.color || 'ket-hop',
+      color: normalizedColor,
       flowerType: p.flower_type || 'khac',
       flower_type: p.flower_type || 'khac',
       occasion: p.occasion || 'tat-ca',
@@ -70,6 +82,28 @@ export class PrismaCatalogRepository {
       is_active: p.is_active,
       createdAt: p.created_at
     };
+  }
+
+  async #getSoldCountMap() {
+    if (typeof this.prisma.order_items?.groupBy !== 'function') {
+      return null;
+    }
+    try {
+      const grouped = await this.prisma.order_items.groupBy({
+        by: ['product_id'],
+        where: {
+          orders: {
+            status: { not: 'cancelled' }
+          }
+        },
+        _sum: { quantity: true }
+      });
+      return new Map(
+        grouped.map(row => [String(row.product_id), Number(row._sum?.quantity || 0)])
+      );
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -140,7 +174,8 @@ export class PrismaCatalogRepository {
         throw dbErr;
       }
     }
-    return records.map(p => this.#mapProductToDTO(p));
+    const soldCountMap = await this.#getSoldCountMap();
+    return records.map(p => this.#mapProductToDTO(p, soldCountMap));
   }
 
   /**
@@ -222,7 +257,7 @@ export class PrismaCatalogRepository {
         image_url: imageUrl,
         description: String(data.description || ''),
         badge: data.badge || null,
-        color: data.color || 'ket-hop',
+        color: this.#normalizeProductColor(data.color),
         flower_type: data.flowerType || data.flower_type || 'khac',
         occasion: data.occasion || 'tat-ca',
         material: data.material || 'kem-nhung',
@@ -285,7 +320,7 @@ export class PrismaCatalogRepository {
     }
     if (data.description !== undefined) updatePayload.description = data.description;
     if (data.badge !== undefined) updatePayload.badge = data.badge;
-    if (data.color !== undefined) updatePayload.color = data.color;
+    if (data.color !== undefined) updatePayload.color = this.#normalizeProductColor(data.color);
     if (data.flowerType !== undefined || data.flower_type !== undefined) {
       updatePayload.flower_type = data.flowerType ?? data.flower_type;
     }

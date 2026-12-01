@@ -1,4 +1,5 @@
 import api, { authApi, avatarApi, notificationApi, reviewApi, wishlistApi } from './api.js';
+import { sortCatalogProducts } from './business-rules.js';
 
 /**
  * storage.js - Quản lý giao tiếp REST API (/api/...) và lưu trữ phiên phía Client
@@ -173,13 +174,11 @@ export async function fetchBanners() {
 }
 
 /**
- * Lấy danh sách sản phẩm bán chạy nhất (dựa trên danh sách sản phẩm API)
+ * Lấy danh sách sản phẩm bán chạy nhất (dựa trên soldCount thực tế từ API, ưu tiên badge & mới nhất)
  */
 export async function fetchBestSellers(limit = 4) {
   const all = productsSnapshot.length > 0 ? productsSnapshot : await fetchProducts();
-  return [...all]
-    .sort((a, b) => (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0))
-    .slice(0, limit);
+  return sortCatalogProducts(all, 'bestseller').slice(0, limit);
 }
 
 /**
@@ -187,9 +186,7 @@ export async function fetchBestSellers(limit = 4) {
  */
 export async function fetchNewestProducts(limit = 4) {
   const all = productsSnapshot.length > 0 ? productsSnapshot : await fetchProducts();
-  return [...all]
-    .sort((a, b) => parseProductNumericId(b.id) - parseProductNumericId(a.id))
-    .slice(0, limit);
+  return sortCatalogProducts(all, 'newest').slice(0, limit);
 }
 
 /**

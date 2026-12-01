@@ -43,6 +43,20 @@ function parseNumericId(val) {
   return parseInt(String(val || '').replace(/\D/g, ''), 10) || 0;
 }
 
+function parseProductTimestamp(product = {}) {
+  const raw = product?.createdAt || product?.created_at;
+  if (raw) {
+    const ts = new Date(raw).getTime();
+    if (Number.isFinite(ts) && ts > 0) return ts;
+  }
+  return 0;
+}
+
+function normalizeCatalogColor(color = '') {
+  const clean = String(color || '').toLowerCase().trim();
+  return clean === 'ket-hop' ? 'da-sac' : clean;
+}
+
 /**
  * Ham loai bo dau tieng Viet de tim kiem thong minh (khong phu thuoc dau tieng Viet).
  * @param {string} str - Chuoi tieng Viet goc
@@ -66,18 +80,19 @@ export function removeVietnameseTones(str = '') {
  * @returns {boolean}
  */
 export function matchProductColor(product = {}, colorCode = 'all') {
-  if (!colorCode || colorCode === 'all') return true;
+  const normalizedTarget = normalizeCatalogColor(colorCode);
+  if (!normalizedTarget || normalizedTarget === 'all') return true;
 
   // 1. Ưu tiên tuyệt đối trường color chuẩn từ CSDL MySQL / TiDB
-  const directColor = String(product?.color || '').toLowerCase().trim();
+  const directColor = normalizeCatalogColor(product?.color || '');
   if (directColor && directColor !== 'all') {
-    return directColor === colorCode;
+    return directColor === normalizedTarget;
   }
 
   // 2. Fallback tìm từ khóa thông minh cho sản phẩm cũ
   const text = removeVietnameseTones(`${product?.name || ''} ${product?.description || ''} ${product?.badge || ''}`);
 
-  switch (colorCode) {
+  switch (normalizedTarget) {
     case 'cam':
       // Tone Cam: Cam tulip, Sunset hoàng hôn, hoa phối cam vàng
       return text.includes('cam') || text.includes('sunset') || text.includes('hoang hon') || text.includes('orange');
@@ -255,6 +270,42 @@ export function matchPriceRange(product = {}, priceRange = 'all') {
 }
 
 /**
+ * Sap xep danh sach san pham catalog theo tieu chi chuan (khong thay doi mang goc).
+ * Uu tien moc thoi gian createdAt khi sap xep 'newest' (tranh lech ID base-36 do Admin tao),
+ * va uu tien soldCount -> badge 'Ban chay' -> moi nhat khi sap xep 'bestseller'.
+ * @param {Array<object>} products - Danh sach san pham
+ * @param {string} sort - Tieu chi ('newest', 'bestseller', 'price-asc', 'price-desc', 'id-asc')
+ * @returns {Array<object>} Danh sach da sap xep
+ */
+export function sortCatalogProducts(products = [], sort = 'newest') {
+  const compareNewest = (a, b) => {
+    const tsDiff = parseProductTimestamp(b) - parseProductTimestamp(a);
+    if (tsDiff !== 0) return tsDiff;
+    return parseNumericId(b?.id) - parseNumericId(a?.id);
+  };
+
+  const sorted = [...(products || [])];
+  if (sort === 'newest') {
+    sorted.sort(compareNewest);
+  } else if (sort === 'price-asc') {
+    sorted.sort((a, b) => Number(a?.price || 0) - Number(b?.price || 0));
+  } else if (sort === 'price-desc') {
+    sorted.sort((a, b) => Number(b?.price || 0) - Number(a?.price || 0));
+  } else if (sort === 'bestseller' || sort === 'best-seller') {
+    sorted.sort((a, b) => {
+      const soldDiff = Number(b?.soldCount ?? b?.sold_count ?? 0) - Number(a?.soldCount ?? a?.sold_count ?? 0);
+      if (soldDiff !== 0) return soldDiff;
+      const badgeDiff = (b?.badge === 'Bán chạy' ? 1 : 0) - (a?.badge === 'Bán chạy' ? 1 : 0);
+      if (badgeDiff !== 0) return badgeDiff;
+      return compareNewest(a, b);
+    });
+  } else if (sort === 'id-asc') {
+    sorted.sort((a, b) => parseNumericId(a?.id) - parseNumericId(b?.id));
+  }
+  return sorted;
+}
+
+/**
  * Loc va sap xep danh sach san pham theo da tieu chi (Danh muc, Loai hoa, Dip le, Mau sac, Chat lieu, Khoang gia, Tu khoa).
  * Tuan thu chat che tieu chi ES6+ Array.filter() & clone truoc khi sort().
  * @param {Array<object>} products - Danh sach san pham goc
@@ -322,20 +373,7 @@ export function filterCatalogProducts(products = [], {
     return false;
   });
 
-  const sorted = [...filtered];
-  if (sort === 'newest') {
-    sorted.sort((a, b) => parseNumericId(b.id) - parseNumericId(a.id));
-  } else if (sort === 'price-asc') {
-    sorted.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
-  } else if (sort === 'price-desc') {
-    sorted.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
-  } else if (sort === 'bestseller' || sort === 'best-seller') {
-    sorted.sort((a, b) => Number(b.soldCount || b.sold_count || 0) - Number(a.soldCount || a.sold_count || 0));
-  } else if (sort === 'id-asc') {
-    sorted.sort((a, b) => parseNumericId(a.id) - parseNumericId(b.id));
-  }
-
-  return sorted;
+  return sortCatalogProducts(filtered, sort);
 }
 
 /**
