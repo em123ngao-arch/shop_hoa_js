@@ -272,4 +272,36 @@ test('Phase 3: Kiểm tra sức chứa khung giờ & chính sách giao hàng đ�
   assert.equal(detailHtml.includes('href="#"'), false, 'detail.html không còn dead link href="#"');
   assert.equal(chatbotJs.includes('FreeShip đơn từ 350k'), false, 'chatbot.js không còn quảng cáo sai FreeShip 350k');
   assert.equal(chatbotJs.includes('thanh toán tiền (COD)'), false, 'chatbot.js không còn quảng cáo sai COD 0đ');
+
+  const ordersHtml = fs.readFileSync(path.join(rootDir, 'public/orders.html'), 'utf8');
+  assert.equal(detailHtml.includes('cho đơn từ 350k'), false, 'detail.html không còn banner cũ 350k');
+  assert.equal(ordersHtml.includes('cho đơn từ 350k'), false, 'orders.html không còn banner cũ 350k');
+});
+
+test('Phase 4.1: Kiểm tra soldCount, chuẩn hóa màu ket-hop -> da-sac, XSS Active Filter Tags & đồng bộ UI lọc', async () => {
+  const repo = new PrismaCatalogRepository({
+    products: {
+      findMany: async () => [
+        { id: 'P-1', name: 'Hoa A', price: 100000, original_price: 120000, cost_price: 50000, stock: 5, image_url: './images/300.webp', description: 'M', color: 'ket-hop', category_id: '1', is_active: true, created_at: new Date(), categories: { name: 'Hoa Kẽm', slug: 'hoa-kem' }, reviews: [] }
+      ]
+    },
+    order_items: {
+      groupBy: async () => [{ product_id: 'P-1', _sum: { quantity: 9 } }]
+    }
+  });
+  const list = await repo.findProducts();
+  assert.equal(list[0].soldCount, 9);
+  assert.equal(list[0].color, 'da-sac');
+
+  const rootDir = path.resolve(process.cwd());
+  const indexHtml = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf8');
+  const responsiveCss = fs.readFileSync(path.join(rootDir, 'public/css/responsive.css'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(rootDir, 'public/js/main.js'), 'utf8');
+
+  assert.ok(responsiveCss.includes('.sidebar-backdrop.open'), 'Backdrop lọc mobile phải hỗ trợ class .open');
+  assert.ok(indexHtml.includes('name="sidebarMaterial" value="all" checked'), 'Chất liệu mặc định phải chọn Tất cả (all)');
+  assert.ok(indexHtml.includes('id="sidebarCategoryOptions"'), 'Sidebar cần có hộp lọc danh mục');
+  assert.ok(indexHtml.includes('id="searchClearBtn"'), 'Ô tìm kiếm cần có nút xóa nhanh từ khóa');
+  assert.ok(mainJs.includes('escapeHTML(item.label)'), 'Tag lọc URL phải thoát HTML chống DOM XSS');
+  assert.ok(!mainJs.includes("currentPriceRange === 'all' ? ''"), 'Select mức giá Header không gán chuỗi rỗng gây trắng chữ');
 });
