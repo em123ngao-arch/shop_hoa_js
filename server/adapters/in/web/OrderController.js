@@ -445,12 +445,27 @@ export class OrderController {
 
       const orders = await this.orderService.getOrders({
         userId: user.id,
-        role: user.role
+        role: user.role,
+        page: req.query?.page ?? null,
+        limit: req.query?.limit ?? null,
+        status: req.query?.status ?? null
       });
       return res.status(200).json(orders);
     } catch (err) {
       console.error('Loi getOrders:', err);
       return res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Loi lay danh sach don hang' } });
+    }
+  };
+
+  // GET /api/admin/orders/pulse
+  getAdminOrderPulse = async (req, res) => {
+    try {
+      const pulse = await this.orderService.getAdminOrderPulse();
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json(pulse);
+    } catch (err) {
+      console.error('Loi getAdminOrderPulse:', err);
+      return res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Lỗi kiểm tra trạng thái đơn mới' } });
     }
   };
 

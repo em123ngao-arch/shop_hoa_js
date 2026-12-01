@@ -77,13 +77,25 @@ class Container {
       accountNumber: this.env.SEPAY_ACCOUNT_NUMBER,
       accountHolder: this.env.SEPAY_ACCOUNT_HOLDER,
       liveEnabled: this.env.SEPAY_LIVE_ENABLED
-    }, this.notificationRepo);
+    }, this.notificationRepo, this.emailSender);
     this.deliveryService = new DeliveryService({
       originLat: this.env.DELIVERY_STORE_LAT,
       originLng: this.env.DELIVERY_STORE_LNG,
       mapsApiKey: this.env.GOOGLE_MAPS_API_KEY
     });
-    this.orderService = new OrderService(this.orderRepo, this.deliveryService, this.env.DELIVERY_QUOTE_TTL_HOURS, this.notificationRepo);
+    this.orderService = new OrderService(
+      this.orderRepo,
+      this.deliveryService,
+      this.env.DELIVERY_QUOTE_TTL_HOURS,
+      this.notificationRepo,
+      this.emailSender,
+      {
+        openHour: this.env.SHOP_OPEN_HOUR,
+        closeHour: this.env.SHOP_CLOSE_HOUR,
+        expressCutoffHour: this.env.EXPRESS_CUTOFF_HOUR,
+        maxOrdersPerSlot: this.env.MAX_ORDERS_PER_DELIVERY_SLOT
+      }
+    );
     this.refundService = new RefundService(this.refundRepo);
 
     // 3. Khoi tao Inbound Adapters (Web Controllers & Middlewares)

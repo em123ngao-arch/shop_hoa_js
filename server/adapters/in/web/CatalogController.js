@@ -109,7 +109,7 @@ export class CatalogController {
     const newlySavedUrls = [];
     try {
       const data = { ...req.body };
-      if (!data.name || Number(data.price) < 0) {
+      if (!String(data.name || '').trim() || !Number.isFinite(Number(data.price)) || Number(data.price) < 0) {
         return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Ten va gia san pham khong hop le' } });
       }
       if (data.image && String(data.image).startsWith('data:')) {
@@ -125,7 +125,8 @@ export class CatalogController {
     } catch (err) {
       unlinkCatalogFiles(newlySavedUrls);
       console.error('Loi createProduct:', err);
-      return res.status(err.statusCode || 500).json({ error: { code: err.statusCode ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: err.statusCode ? err.message : 'Loi may chu khi tao san pham' } });
+      const status = err.name === 'ValidationError' ? 400 : (err.statusCode || 500);
+      return res.status(status).json({ error: { code: status < 500 ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: status < 500 ? err.message : 'Loi may chu khi tao san pham' } });
     }
   };
 
@@ -156,7 +157,8 @@ export class CatalogController {
     } catch (err) {
       unlinkCatalogFiles(newlySavedUrls);
       console.error('Loi updateProduct:', err);
-      return res.status(err.statusCode || 500).json({ error: { code: err.statusCode ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: err.statusCode ? err.message : 'Loi may chu khi cap nhat san pham' } });
+      const status = err.name === 'ValidationError' ? 400 : (err.statusCode || 500);
+      return res.status(status).json({ error: { code: status < 500 ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: status < 500 ? err.message : 'Loi may chu khi cap nhat san pham' } });
     }
   };
 
@@ -226,7 +228,8 @@ export class CatalogController {
     } catch (err) {
       unlinkCatalogFiles(newlySavedUrls);
       console.error('Loi createBanner:', err);
-      return res.status(err.statusCode || 500).json({ error: { code: err.statusCode ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: err.statusCode ? err.message : 'Lỗi tạo banner' } });
+      const status = err.name === 'ValidationError' ? 400 : (err.statusCode || 500);
+      return res.status(status).json({ error: { code: status < 500 ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: status < 500 ? err.message : 'Lỗi tạo banner' } });
     }
   };
 
@@ -257,7 +260,8 @@ export class CatalogController {
     } catch (err) {
       unlinkCatalogFiles(newlySavedUrls);
       console.error('Loi updateBanner:', err);
-      return res.status(err.statusCode || 500).json({ error: { code: err.statusCode ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: err.statusCode ? err.message : 'Lỗi cập nhật banner' } });
+      const status = err.name === 'ValidationError' ? 400 : (err.statusCode || 500);
+      return res.status(status).json({ error: { code: status < 500 ? 'VALIDATION_ERROR' : 'SERVER_ERROR', message: status < 500 ? err.message : 'Lỗi cập nhật banner' } });
     }
   };
 

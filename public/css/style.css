@@ -6286,6 +6286,30 @@ body.review-section-in-view #chatLauncherBtn {
   box-shadow: none;
   background: transparent;
 }
+.composite-search-box .search-clear-btn {
+  border: none;
+  background: transparent;
+  color: #9CA3AF;
+  font-size: 14px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 4px;
+  flex-shrink: 0;
+  transition: background-color 0.15s, color 0.15s;
+}
+.composite-search-box .search-clear-btn:hover {
+  background-color: #F3F4F6;
+  color: #181318;
+}
+.composite-search-box .search-clear-btn.hidden {
+  display: none;
+}
 .composite-search-box .search-btn {
   position: static;
   transform: none;

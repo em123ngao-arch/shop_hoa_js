@@ -21,8 +21,8 @@
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="./css/reset.css?v=20261114_hero_v7">
   <link rel="stylesheet" href="./css/variables.css?v=20261114_hero_v7">
-  <link rel="stylesheet" href="./css/style.css?v=20261115_google_maps_v2">
-  <link rel="stylesheet" href="./css/responsive.css?v=20261115_google_maps_v2">
+  <link rel="stylesheet" href="./css/style.css?v=20261201_browse_v1">
+  <link rel="stylesheet" href="./css/responsive.css?v=20261201_browse_v1">
   <link rel="stylesheet" href="./css/chatbot.css?v=20261114_hero_v7">
 
   <!-- IMPORTMAP (Nạp Axios nội bộ từ public/vendor/) -->
@@ -41,9 +41,11 @@
   <div class="top-bar">
     <div class="container top-bar-content">
       <div class="top-bar-contact">
-        <span>Hotline: <a href="tel:0374905296" style="color: inherit; font-weight: 600; text-decoration: none;">0374 905 296</a></span>
+        <span>Hotline: <a href="tel:0374905296" style="color: inherit; font-weight: 600; text-decoration: none;">0374
+            905 296</a></span>
         <span class="top-bar-divider">|</span>
-        <span>Email: <a href="mailto:cskh.shophoa@gmail.com" style="color: inherit; text-decoration: none;">cskh.shophoa@gmail.com</a></span>
+        <span>Email: <a href="mailto:cskh.shophoa@gmail.com"
+            style="color: inherit; text-decoration: none;">cskh.shophoa@gmail.com</a></span>
       </div>
       <div id="headerAuthArea" class="header-auth-area">
         <a href="./login.html" class="auth-link">Đăng nhập</a>
@@ -86,12 +88,16 @@
               <option value="above-500">Trên 500.000đ</option>
             </select>
             <span class="search-select-caret">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
             </span>
           </div>
           <span class="search-box-separator"></span>
-          <input type="text" id="searchInput" class="search-input"
-            placeholder="Nhập từ khóa cần tìm..." autocomplete="off">
+          <input type="text" id="searchInput" class="search-input" placeholder="Nhập từ khóa cần tìm..."
+            autocomplete="off">
+          <button type="button" id="searchClearBtn" class="search-clear-btn hidden" aria-label="Xóa từ khóa tìm kiếm"
+            title="Xóa từ khóa">✕</button>
           <button id="searchBtn" class="search-btn" aria-label="Tìm kiếm">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
               <circle cx="11" cy="11" r="8"></circle>
@@ -108,7 +114,9 @@
       <div class="header-actions">
         <a href="./orders.html" class="header-action-link" title="Kiểm tra đơn hàng đã đặt">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            <path
+              d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+            </path>
             <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
             <line x1="12" y1="22.08" x2="12" y2="12"></line>
           </svg>
@@ -135,40 +143,62 @@
         <li class="nav-item has-dropdown">
           <a href="#products" class="nav-link" data-nav-group="occasion">
             <span>CHỦ ĐỀ</span>
-            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </a>
           <ul class="nav-dropdown">
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="sinh-nhat">Bó Hoa Sinh Nhật</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="khai-truong">Hoa Khai Trương</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="20-11">Tri Ân Thầy Cô 20/11</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="ky-niem">Kỷ Niệm &amp; Tỏ Tình</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="de-ban">Hoa Để Bàn Mini</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="sinh-nhat">Bó Hoa
+                Sinh Nhật</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="khai-truong">Hoa
+                Khai Trương</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="20-11">Tri Ân
+                Thầy Cô 20/11</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="ky-niem">Kỷ Niệm
+                &amp; Tỏ Tình</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="de-ban">Hoa Để
+                Bàn Mini</a></li>
           </ul>
         </li>
 
         <li class="nav-item has-dropdown">
           <a href="#products" class="nav-link" data-nav-group="material">
             <span>CHẤT LIỆU</span>
-            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </a>
           <ul class="nav-dropdown">
-            <li><a href="#products" class="dropdown-link" data-filter-type="material" data-filter-val="kem-nhung">Kẽm Nhung Handmade (100%)</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="material" data-filter-val="giay-nhun">Hoa Giấy Nhún</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="material" data-filter-val="len">Hoa Móc Len</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="material" data-filter-val="kem-nhung">Kẽm
+                Nhung Handmade (100%)</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="material" data-filter-val="giay-nhun">Hoa
+                Giấy Nhún</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="material" data-filter-val="len">Hoa Móc
+                Len</a></li>
           </ul>
         </li>
 
         <li class="nav-item has-dropdown">
           <a href="#products" class="nav-link" data-nav-group="product-type">
             <span>SẢN PHẨM</span>
-            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </a>
           <ul class="nav-dropdown">
-            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="1">Bó Hoa Kẽm Nhung</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="3">Giỏ &amp; Hộp Hoa</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="4">Bình Hoa Để Bàn Mini</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="5">Lẵng Hoa Khai Trương</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="2">Hoa Lẻ &amp; Thiết Kế Riêng</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="1">Bó Hoa Kẽm
+                Nhung</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="3">Giỏ &amp; Hộp
+                Hoa</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="4">Bình Hoa Để
+                Bàn Mini</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="5">Lẵng Hoa Khai
+                Trương</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="category" data-filter-val="2">Hoa Lẻ &amp;
+                Thiết Kế Riêng</a></li>
           </ul>
         </li>
 
@@ -176,7 +206,10 @@
         <li class="nav-item has-dropdown">
           <a href="#products" class="nav-link" data-nav-group="color">
             <span>MÀU SẮC</span>
-            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </a>
           <ul class="nav-dropdown nav-color-dropdown">
             <li>
@@ -233,28 +266,44 @@
         <li class="nav-item has-dropdown">
           <a href="#products" class="nav-link" data-nav-group="target">
             <span>ĐỐI TƯỢNG</span>
-            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </a>
           <ul class="nav-dropdown">
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="ky-niem">Tặng Người Yêu</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="sinh-nhat">Tặng Mẹ &amp; Phụ Nữ</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="20-11">Tặng Thầy Cô</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="khai-truong">Tặng Bạn Bè &amp; Đối Tác</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="ky-niem">Tặng
+                Người Yêu</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="sinh-nhat">Tặng
+                Mẹ &amp; Phụ Nữ</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="20-11">Tặng Thầy
+                Cô</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="occasion" data-filter-val="khai-truong">Tặng
+                Bạn Bè &amp; Đối Tác</a></li>
           </ul>
         </li>
 
         <li class="nav-item has-dropdown">
           <a href="#products" class="nav-link" data-nav-group="flower-type">
             <span>LOẠI HOA</span>
-            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <svg class="nav-caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
           </a>
           <ul class="nav-dropdown">
-            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="tulip">Hoa Tulip</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="huong-duong">Hoa Hướng Dương</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="hoa-hong">Hoa Hồng</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="mau-don">Hoa Mẫu Đơn</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="hoa-ly-cuc">Hoa Ly &amp; Cúc Họa Mi</a></li>
-            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="baby-lavender">Baby &amp; Lavender</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="tulip">Hoa
+                Tulip</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType"
+                data-filter-val="huong-duong">Hoa Hướng Dương</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="hoa-hong">Hoa
+                Hồng</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="mau-don">Hoa
+                Mẫu Đơn</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType" data-filter-val="hoa-ly-cuc">Hoa
+                Ly &amp; Cúc Họa Mi</a></li>
+            <li><a href="#products" class="dropdown-link" data-filter-type="flowerType"
+                data-filter-val="baby-lavender">Baby &amp; Lavender</a></li>
           </ul>
         </li>
 
@@ -268,9 +317,12 @@
       <!-- Hotline góc phải menu ngang -->
       <div class="nav-hotline-box">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          <path
+            d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+          </path>
         </svg>
-        <span>Hotline: <a href="tel:0374905296" style="color: inherit; font-weight: 700; text-decoration: none;">0374 905 296</a></span>
+        <span>Hotline: <a href="tel:0374905296" style="color: inherit; font-weight: 700; text-decoration: none;">0374
+            905 296</a></span>
       </div>
     </div>
   </nav>
@@ -434,6 +486,20 @@
           <button type="button" class="btn-close-sidebar" id="btnCloseSidebar" aria-label="Đóng bộ lọc">✕</button>
         </div>
 
+        <!-- 0. HỘP CHỌN DANH MỤC -->
+        <div class="filter-box">
+          <h3 class="filter-box-title">CHỌN DANH MỤC</h3>
+          <ul class="filter-options-list" id="sidebarCategoryOptions">
+            <li>
+              <label class="filter-check-label">
+                <input type="radio" name="sidebarCategory" value="0" checked>
+                <span class="custom-radio"></span>
+                <span>Tất cả danh mục</span>
+              </label>
+            </li>
+          </ul>
+        </div>
+
         <!-- 1. HỘP CHỌN GIÁ (7 MỨC CHUẨN HOAHANDMADE.VN) -->
         <div class="filter-box">
           <h3 class="filter-box-title">CHỌN GIÁ</h3>
@@ -503,22 +569,29 @@
           <ul class="filter-options-list" id="sidebarMaterialOptions">
             <li>
               <label class="filter-check-label">
-                <input type="checkbox" name="sidebarMaterial" value="kem-nhung" checked>
-                <span class="custom-checkbox"></span>
+                <input type="radio" name="sidebarMaterial" value="all" checked>
+                <span class="custom-radio"></span>
+                <span>Tất cả chất liệu</span>
+              </label>
+            </li>
+            <li>
+              <label class="filter-check-label">
+                <input type="radio" name="sidebarMaterial" value="kem-nhung">
+                <span class="custom-radio"></span>
                 <span>Kẽm nhung (100% thủ công)</span>
               </label>
             </li>
             <li>
               <label class="filter-check-label">
-                <input type="checkbox" name="sidebarMaterial" value="giay-nhun">
-                <span class="custom-checkbox"></span>
+                <input type="radio" name="sidebarMaterial" value="giay-nhun">
+                <span class="custom-radio"></span>
                 <span>Giấy nhún</span>
               </label>
             </li>
             <li>
               <label class="filter-check-label">
-                <input type="checkbox" name="sidebarMaterial" value="len">
-                <span class="custom-checkbox"></span>
+                <input type="radio" name="sidebarMaterial" value="len">
+                <span class="custom-radio"></span>
                 <span>Len handmade</span>
               </label>
             </li>
@@ -637,7 +710,17 @@
         <!-- Nút mở Sidebar trên Mobile -->
         <div class="mobile-filter-trigger-bar">
           <button type="button" class="btn-mobile-filter" id="btnOpenMobileFilter">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="4" y1="21" x2="4" y2="14"></line>
+              <line x1="4" y1="10" x2="4" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12" y2="3"></line>
+              <line x1="20" y1="21" x2="20" y2="16"></line>
+              <line x1="20" y1="12" x2="20" y2="3"></line>
+              <line x1="1" y1="14" x2="7" y2="14"></line>
+              <line x1="9" y1="8" x2="15" y2="8"></line>
+              <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
             <span>Bộ Lọc Sản Phẩm</span>
           </button>
         </div>
@@ -660,7 +743,10 @@
                 <option value="price-asc">Giá: Thấp đến Cao</option>
                 <option value="price-desc">Giá: Cao đến Thấp</option>
               </select>
-              <svg class="sort-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              <svg class="sort-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2.5">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
             </div>
           </div>
         </div>
@@ -723,7 +809,8 @@
             </svg>
           </div>
           <h3>Không tìm thấy sản phẩm phù hợp</h3>
-          <p>Rất tiếc, hiện chưa có mẫu hoa nào khớp với tiêu chí bạn đang chọn. Vui lòng thử đổi mức giá, màu sắc hoặc bấm nút dưới đây để xem tất cả hoa.</p>
+          <p>Rất tiếc, hiện chưa có mẫu hoa nào khớp với tiêu chí bạn đang chọn. Vui lòng thử đổi mức giá, màu sắc hoặc
+            bấm nút dưới đây để xem tất cả hoa.</p>
           <button type="button" class="btn-reset-empty-filter" id="btnResetEmptyFilter">Xem tất cả hoa</button>
         </div>
 
@@ -822,9 +909,10 @@
         <div class="footer-col">
           <h4>Hỗ Trợ Khách Hàng</h4>
           <ul>
-            <li><a href="#">Chính sách giao hàng</a></li>
-            <li><a href="#">Hướng dẫn bảo quản hoa</a></li>
-            <li><a href="#">Đổi trả trong 24h</a></li>
+            <li><a href="./policies.html#shipping">Chính sách giao hàng</a></li>
+            <li><a href="./policies.html#care">Hướng dẫn bảo quản hoa</a></li>
+            <li><a href="./policies.html#returns">Đổi trả trong 24h</a></li>
+            <li><a href="./policies.html#privacy">Chính sách bảo mật &amp; điều khoản</a></li>
           </ul>
         </div>
 
@@ -846,19 +934,24 @@
                   d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
                 </path>
               </svg>
-              <span>Hotline: <a href="tel:0374905296" style="color: inherit; font-weight: 600; text-decoration: none;">0374 905 296</a></span>
+              <span>Hotline: <a href="tel:0374905296"
+                  style="color: inherit; font-weight: 600; text-decoration: none;">0374 905 296</a></span>
             </li>
             <li style="display: flex; align-items: center; gap: 8px;">
               <span style="display: inline-block; width: 16px; text-align: center; font-size: 14px;">💬</span>
-              <span>Zalo CSKH: <a href="https://zalo.me/0374905296" target="_blank" rel="noopener noreferrer" style="color: #0068FF; font-weight: 600;">0374 905 296</a></span>
+              <span>Zalo CSKH: <a href="https://zalo.me/0374905296" target="_blank" rel="noopener noreferrer"
+                  style="color: #0068FF; font-weight: 600;">0374 905 296</a></span>
             </li>
             <li style="display: flex; align-items: center; gap: 8px;">
               <span style="display: inline-block; width: 16px; text-align: center; font-size: 14px;">🌐</span>
-              <span>Fanpage: <a href="https://www.facebook.com/profile.php?id=61582337523237" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Tiệm Hoa Kẽm Nhung</a></span>
+              <span>Fanpage: <a href="https://www.facebook.com/profile.php?id=61582337523237" target="_blank"
+                  rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">Tiệm Hoa Kẽm
+                  Nhung</a></span>
             </li>
             <li style="display: flex; align-items: center; gap: 8px;">
               <span style="display: inline-block; width: 16px; text-align: center; font-size: 14px;">⚡</span>
-              <span>Messenger: <a href="https://m.me/61582337523237" target="_blank" rel="noopener noreferrer" style="color: #7E22CE; font-weight: 600;">Chat trực tiếp</a></span>
+              <span>Messenger: <a href="https://m.me/61582337523237" target="_blank" rel="noopener noreferrer"
+                  style="color: #7E22CE; font-weight: 600;">Chat trực tiếp</a></span>
             </li>
             <li style="display: flex; align-items: center; gap: 8px;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -1060,11 +1153,14 @@
                     <input type="tel" id="checkoutRecipientPhone" placeholder="0987654321" autocomplete="tel">
                   </div>
                 </div>
-                <div class="anonymous-toggle-box" style="margin-top: 10px; padding: 8px 12px; background: #F5F3FF; border-radius: 8px; border: 1px dashed #C4B5FD;">
+                <div class="anonymous-toggle-box"
+                  style="margin-top: 10px; padding: 8px 12px; background: #F5F3FF; border-radius: 8px; border: 1px dashed #C4B5FD;">
                   <label class="custom-checkbox-label" style="margin-bottom: 0;">
                     <input type="checkbox" id="checkoutIsAnonymous">
                     <span class="checkbox-custom"></span>
-                    <span class="checkbox-text" style="color: #6D28D9; font-size: 13px;"><strong>🎁 Gửi tặng giấu danh tính</strong> (Người nhận chỉ thấy hoa và thiệp mừng, hoàn toàn không in tên & số điện thoại của bạn trên phiếu giao hàng)</span>
+                    <span class="checkbox-text" style="color: #6D28D9; font-size: 13px;"><strong>🎁 Gửi tặng giấu danh
+                        tính</strong> (Người nhận chỉ thấy hoa và thiệp mừng, hoàn toàn không in tên & số điện thoại của
+                      bạn trên phiếu giao hàng)</span>
                   </label>
                 </div>
               </div>
@@ -1079,14 +1175,16 @@
                 <select id="checkoutDeliveryRegion">
                   <option value="">Chọn quận/khu vực trước</option>
                 </select>
-                <span class="field-hint">Các quận đã đổi tên sau sắp xếp; chọn quận cũ để lọc nhanh phường hiện hành.</span>
+                <span class="field-hint">Các quận đã đổi tên sau sắp xếp; chọn quận cũ để lọc nhanh phường hiện
+                  hành.</span>
               </div>
               <div class="form-group">
                 <label for="checkoutDeliveryArea">Phường/xã hiện hành <span class="required">*</span></label>
                 <select id="checkoutDeliveryArea" required disabled>
                   <option value="">Chọn khu vực trước</option>
                 </select>
-                <span class="field-hint">Phí cố định được tra sẵn theo phường. Ghim bản đồ chỉ giúp tiệm tìm đúng điểm giao.</span>
+                <span class="field-hint">Phí cố định được tra sẵn theo phường. Ghim bản đồ chỉ giúp tiệm tìm đúng điểm
+                  giao.</span>
               </div>
               <div class="form-group">
                 <label for="checkoutAddress">Số nhà, tên đường <span class="required">*</span></label>
@@ -1096,34 +1194,58 @@
                 <label for="checkoutAddressDetails" style="margin-top:10px;">Căn hộ, hẻm hoặc chỉ dẫn thêm</label>
                 <input type="text" id="checkoutAddressDetails" placeholder="Ví dụ: Hẻm 12, lầu 2, gọi trước khi đến"
                   autocomplete="address-line2" maxlength="255">
-                <label for="checkoutDeliveryMap" style="margin-top:12px;">Ghim vị trí nhận hoa trên bản đồ <span class="required">*</span></label>
-                <span class="field-hint">Bấm đúng vị trí nhà/cổng nhận hoặc kéo ghim. Ghim chỉ giúp tiệm giao đúng nơi, không làm thay đổi phí.</span>
+                <label for="checkoutDeliveryMap" style="margin-top:12px;">Ghim vị trí nhận hoa trên bản đồ <span
+                    class="required">*</span></label>
+                <span class="field-hint">Bấm đúng vị trí nhà/cổng nhận hoặc kéo ghim. Ghim chỉ giúp tiệm giao đúng nơi,
+                  không làm thay đổi phí.</span>
                 <div class="delivery-map-quick-toolbar">
-                  <button type="button" class="btn-map-quick-action" id="btnMapCurrentGps" title="Lấy vị trí GPS hiện tại của thiết bị">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+                  <button type="button" class="btn-map-quick-action" id="btnMapCurrentGps"
+                    title="Lấy vị trí GPS hiện tại của thiết bị">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <circle cx="12" cy="12" r="3" />
+                      <circle cx="12" cy="12" r="8" />
+                      <line x1="12" y1="2" x2="12" y2="4" />
+                      <line x1="12" y1="20" x2="12" y2="22" />
+                      <line x1="2" y1="12" x2="4" y2="12" />
+                      <line x1="20" y1="12" x2="22" y2="12" />
+                    </svg>
                     <span>Vị trí hiện tại (GPS 1 chạm)</span>
                   </button>
-                  <button type="button" class="btn-map-quick-action" id="btnMapFocusWard" title="Lướt nhanh về trung tâm phường đang chọn">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <button type="button" class="btn-map-quick-action" id="btnMapFocusWard"
+                    title="Lướt nhanh về trung tâm phường đang chọn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="2.2">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                      <circle cx="12" cy="10" r="3" />
+                    </svg>
                     <span>Về tâm phường</span>
                   </button>
                 </div>
-                <div id="checkoutDeliveryMap" class="delivery-pin-map" role="application" aria-label="Bản đồ chọn vị trí giao hoa"></div>
-                <span id="checkoutMapPinHint" class="field-hint" aria-live="polite">Bấm bản đồ hoặc kéo ghim để định vị chính xác vị trí nhận hoa.</span>
-                <span class="field-hint" id="deliveryQuoteHint" aria-live="polite">Chọn phường để hiện phí giao cố định.</span>
+                <div id="checkoutDeliveryMap" class="delivery-pin-map" role="application"
+                  aria-label="Bản đồ chọn vị trí giao hoa"></div>
+                <span id="checkoutMapPinHint" class="field-hint" aria-live="polite">Bấm bản đồ hoặc kéo ghim để định vị
+                  chính xác vị trí nhận hoa.</span>
+                <span class="field-hint" id="deliveryQuoteHint" aria-live="polite">Chọn phường để hiện phí giao cố
+                  định.</span>
                 <span class="field-error hidden" id="errorAddress">Vui lòng nhập địa chỉ giao hàng</span>
               </div>
 
-              <div class="delivery-policy-banner" style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 9px 12px; font-size: 12px; color: #166534; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
+              <div class="delivery-policy-banner"
+                style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 9px 12px; font-size: 12px; color: #166534; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
                 <span>🌸</span>
-                <span><strong>Chính sách giao hoa:</strong> Tiệm nhận lịch hẹn giao trong vòng <strong>7 ngày tới</strong> để đảm bảo hoa kẽm nhung được uốn mới chỉn chu nhất. Đơn sau 18:00 xếp lịch từ ngày mai.</span>
+                <span><strong>Chính sách giao hoa:</strong> Tiệm nhận lịch hẹn giao trong vòng <strong>7 ngày
+                    tới</strong> để đảm bảo hoa kẽm nhung được uốn mới chỉn chu nhất. Đơn sau 18:00 xếp lịch từ ngày
+                  mai.</span>
               </div>
 
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="checkoutDeliveryDate">Ngày hẹn giao hoa (trong 7 ngày tới) <span class="required">*</span></label>
+                  <label for="checkoutDeliveryDate">Ngày hẹn giao hoa (trong 7 ngày tới) <span
+                      class="required">*</span></label>
                   <input type="date" id="checkoutDeliveryDate" required>
-                  <span class="field-hint" id="deliveryDateHint" style="font-size: 11px; color: var(--color-primary); margin-top: 3px; display: block;"></span>
+                  <span class="field-hint" id="deliveryDateHint"
+                    style="font-size: 11px; color: var(--color-primary); margin-top: 3px; display: block;"></span>
                 </div>
                 <div class="form-group">
                   <label for="checkoutDeliverySlot">Khung giờ giao hoa</label>
@@ -1194,7 +1316,8 @@
                   <div class="payment-card-indicator"></div>
                   <div class="payment-card-content">
                     <strong class="payment-name">Trả trước 50%, còn lại khi nhận</strong>
-                    <p class="payment-desc">Cọc 50% tổng cuối qua SePay; phần còn lại trả tiền mặt trực tiếp khi giao. Đây không phải COD.</p>
+                    <p class="payment-desc">Cọc 50% tổng cuối qua SePay; phần còn lại trả tiền mặt trực tiếp khi giao.
+                      Đây không phải COD.</p>
                   </div>
                 </label>
               </div>
@@ -1203,13 +1326,24 @@
                 <span class="checkbox-custom"></span>
                 <span class="checkbox-text">Tôi đồng ý chính sách thanh toán, giao hàng và hủy đơn.</span>
               </label>
-              <details style="margin:0 0 14px;padding:10px 12px;border:1px solid #E8E8E8;border-radius:8px;font-size:12px;line-height:1.65;">
+              <details
+                style="margin:0 0 14px;padding:10px 12px;border:1px solid #E8E8E8;border-radius:8px;font-size:12px;line-height:1.65;">
                 <summary style="cursor:pointer;font-weight:700;">Xem chính sách áp dụng cho đơn này</summary>
                 <div style="padding-top:8px;">
-                  <p>Phí giao được tính cố định theo phường đã chọn: phường Tân Phú miễn phí; Tân Sơn Nhì, Phú Thọ Hòa, Phú Thạnh và Tây Thạnh là 35.000₫; các phường khác trong danh sách phục vụ là 50.000₫. Đây là mức thử nghiệm của tiệm, không phải cước tính theo số km.</p>
-                  <p>Thanh toán đủ: chuyển 100% qua SePay trước khi tiệm xác nhận. Trả trước 50%: chuyển 50% tổng cuối qua SePay, phần còn lại thu tiền mặt khi giao; đây không phải COD.</p>
-                  <p>Nếu không gặp người nhận, người giao chờ tối đa 30 phút. Lần giao thất bại đầu tiên không cấn phí ở phường Tân Phú; khu vực có phí sẽ cấn tối đa bằng phí giao đã báo và không vượt khoản tiệm đã nhận. Một lần giao lại tự động được phép: phí là 15.000₫ ở phường Tân Phú, còn khu vực khác bằng phí giao của phường và phải thanh toán trước. Lần giao tiếp theo cần shop duyệt. Khoản còn lại được giữ tối đa 7 ngày từ lần giao thất bại đầu tiên.</p>
-                  <p>Khách có thể yêu cầu hủy. Trước khi shop chuẩn bị, khoản đã nhận được hoàn sau khi shop xác nhận; với hoa đặt riêng, shop có thể khấu trừ chi phí vật liệu không thể dùng lại hoặc chi phí thực tế đã phát sinh và cung cấp bản kê. Nếu shop không thể thực hiện đơn, shop hoàn đủ khoản đã nhận. Sau khi người giao đã xuất phát, áp dụng quy tắc giao thất bại.</p>
+                  <p>Phí giao được tính cố định theo phường đã chọn: phường Tân Phú miễn phí; Tân Sơn Nhì, Phú Thọ Hòa,
+                    Phú Thạnh và Tây Thạnh là 35.000₫; các phường khác trong danh sách phục vụ là 50.000₫. Đây là mức
+                    thử nghiệm của tiệm, không phải cước tính theo số km.</p>
+                  <p>Thanh toán đủ: chuyển 100% qua SePay trước khi tiệm xác nhận. Trả trước 50%: chuyển 50% tổng cuối
+                    qua SePay, phần còn lại thu tiền mặt khi giao; đây không phải COD.</p>
+                  <p>Nếu không gặp người nhận, người giao chờ tối đa 30 phút. Lần giao thất bại đầu tiên không cấn phí ở
+                    phường Tân Phú; khu vực có phí sẽ cấn tối đa bằng phí giao đã báo và không vượt khoản tiệm đã nhận.
+                    Một lần giao lại tự động được phép: phí là 15.000₫ ở phường Tân Phú, còn khu vực khác bằng phí giao
+                    của phường và phải thanh toán trước. Lần giao tiếp theo cần shop duyệt. Khoản còn lại được giữ tối
+                    đa 7 ngày từ lần giao thất bại đầu tiên.</p>
+                  <p>Khách có thể yêu cầu hủy. Trước khi shop chuẩn bị, khoản đã nhận được hoàn sau khi shop xác nhận;
+                    với hoa đặt riêng, shop có thể khấu trừ chi phí vật liệu không thể dùng lại hoặc chi phí thực tế đã
+                    phát sinh và cung cấp bản kê. Nếu shop không thể thực hiện đơn, shop hoàn đủ khoản đã nhận. Sau khi
+                    người giao đã xuất phát, áp dụng quy tắc giao thất bại.</p>
                 </div>
               </details>
 
@@ -1239,7 +1373,9 @@
                 </div>
               </div>
 
-              <div id="checkoutFormErrorMessage" class="hidden" style="color: #DC2626; background: #FEE2E2; border: 1px solid #FCA5A5; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; font-weight: 500;"></div>
+              <div id="checkoutFormErrorMessage" class="hidden"
+                style="color: #DC2626; background: #FEE2E2; border: 1px solid #FCA5A5; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; font-weight: 500;">
+              </div>
               <button type="submit" class="checkout-submit-btn" id="checkoutSubmitBtn">
                 Tiến Hành Thanh Toán →
               </button>
@@ -1252,13 +1388,16 @@
         <div class="checkout-header" style="text-align:center;">
           <div class="checkout-step-badge">Báo Giá Giao Hàng</div>
           <h3 class="checkout-title">Đã gửi yêu cầu đến tiệm</h3>
-          <p class="checkout-subtitle">Chưa tạo đơn, chưa thu tiền và chưa giữ khung giờ. Tiệm sẽ kiểm tra thông tin và lịch giao rồi gửi phản hồi cho bạn.</p>
+          <p class="checkout-subtitle">Chưa tạo đơn, chưa thu tiền và chưa giữ khung giờ. Tiệm sẽ kiểm tra thông tin và
+            lịch giao rồi gửi phản hồi cho bạn.</p>
         </div>
         <div class="order-success-details-box">
           <div class="detail-row"><span>Mã yêu cầu:</span><strong id="manualQuoteRequestCode"></strong></div>
-          <div class="detail-row"><span>Tra cứu / xác nhận:</span><a id="manualQuoteCustomerLink" href="./delivery-quote.html">Mở báo giá</a></div>
+          <div class="detail-row"><span>Tra cứu / xác nhận:</span><a id="manualQuoteCustomerLink"
+              href="./delivery-quote.html">Mở báo giá</a></div>
         </div>
-        <p style="text-align:center;font-size:13px;color:var(--text-secondary);">Bạn có thể gửi mã này cho tiệm qua điện thoại/Zalo nếu cần hỗ trợ.</p>
+        <p style="text-align:center;font-size:13px;color:var(--text-secondary);">Bạn có thể gửi mã này cho tiệm qua điện
+          thoại/Zalo nếu cần hỗ trợ.</p>
         <button type="button" class="btn-primary" id="manualQuoteDoneBtn">Đóng</button>
       </div>
 
@@ -1267,7 +1406,8 @@
         <div class="checkout-header" style="text-align: center;">
           <div class="checkout-step-badge">Bước 2 / 2</div>
           <h3 class="checkout-title">Quét Mã VietQR Thanh Toán Tự Động</h3>
-          <p class="checkout-subtitle">Quét mã VietQR Napas 247 bằng bất kỳ ứng dụng ngân hàng hoặc chuyển khoản chính xác nội dung bên dưới.</p>
+          <p class="checkout-subtitle">Quét mã VietQR Napas 247 bằng bất kỳ ứng dụng ngân hàng hoặc chuyển khoản chính
+            xác nội dung bên dưới.</p>
         </div>
 
         <div class="sepay-container-grid">
@@ -1279,12 +1419,16 @@
                 <span class="napas-badge">Napas 247</span>
               </div>
               <div class="sepay-qr-img-wrap">
-                <img id="sepayQrImage" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Mã QR thanh toán SePay" class="sepay-qr-img">
+                <img id="sepayQrImage"
+                  src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                  alt="Mã QR thanh toán SePay" class="sepay-qr-img">
                 <div class="qr-loading-spinner" id="sepayQrSpinner">
                   <div class="spinner-ring"></div>
                 </div>
-                <div id="sepayQrLocalPlaceholder" class="hidden" style="padding:24px;color:#92400E;text-align:center;font-weight:700;">
-                  LOCAL MOCK<br><span style="font-size:12px;font-weight:400;">Không có QR thật. Không chuyển tiền trong môi trường local.</span>
+                <div id="sepayQrLocalPlaceholder" class="hidden"
+                  style="padding:24px;color:#92400E;text-align:center;font-weight:700;">
+                  LOCAL MOCK<br><span style="font-size:12px;font-weight:400;">Không có QR thật. Không chuyển tiền trong
+                    môi trường local.</span>
                 </div>
               </div>
               <div class="sepay-countdown-box">
@@ -1372,18 +1516,23 @@
 
             <div class="sepay-support-box">
               <div class="sepay-support-text">
-                Gặp sự cố chuyển tiền? Hotline: <a href="tel:0374905296" class="support-hotline-link"><strong>0374 905 296</strong></a> (Đối soát 24/7)
+                Gặp sự cố chuyển tiền? Hotline: <a href="tel:0374905296" class="support-hotline-link"><strong>0374 905
+                    296</strong></a> (Đối soát 24/7)
               </div>
               <div class="sepay-support-chat-actions">
-                <a href="https://zalo.me/0374905296" target="_blank" rel="noopener noreferrer" class="btn-sepay-chat-pill btn-sepay-zalo" title="Mở Zalo gửi ảnh bill cho tiệm">
+                <a href="https://zalo.me/0374905296" target="_blank" rel="noopener noreferrer"
+                  class="btn-sepay-chat-pill btn-sepay-zalo" title="Mở Zalo gửi ảnh bill cho tiệm">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.03 2 11c0 2.87 1.5 5.43 3.84 7.03-.17.94-.65 2.53-.74 2.89-.12.48.18.47.37.35.15-.09 2.11-1.4 3.01-2 .5.09 1.01.13 1.52.13 5.52 0 10-4.03 10-9S17.52 2 12 2z"/>
+                    <path
+                      d="M12 2C6.48 2 2 6.03 2 11c0 2.87 1.5 5.43 3.84 7.03-.17.94-.65 2.53-.74 2.89-.12.48.18.47.37.35.15-.09 2.11-1.4 3.01-2 .5.09 1.01.13 1.52.13 5.52 0 10-4.03 10-9S17.52 2 12 2z" />
                   </svg>
                   <span>Chat Zalo Gửi Bill</span>
                 </a>
-                <a href="https://m.me/61582337523237" target="_blank" rel="noopener noreferrer" class="btn-sepay-chat-pill btn-sepay-messenger" title="Nhắn tin qua Fanpage Messenger">
+                <a href="https://m.me/61582337523237" target="_blank" rel="noopener noreferrer"
+                  class="btn-sepay-chat-pill btn-sepay-messenger" title="Nhắn tin qua Fanpage Messenger">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.43 3.14 7.15.16.14.26.35.26.57v2.16c0 .54.55.9 1.03.66l2.36-1.18c.17-.08.35-.11.53-.08.85.23 1.75.36 2.68.36 5.64 0 10-4.13 10-9.64C22 6.13 17.64 2 12 2zm1.09 12.72l-2.61-2.79-5.1 2.79 5.61-5.96 2.69 2.79 5.02-2.79-5.61 5.96z"/>
+                    <path
+                      d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.43 3.14 7.15.16.14.26.35.26.57v2.16c0 .54.55.9 1.03.66l2.36-1.18c.17-.08.35-.11.53-.08.85.23 1.75.36 2.68.36 5.64 0 10-4.13 10-9.64C22 6.13 17.64 2 12 2zm1.09 12.72l-2.61-2.79-5.1 2.79 5.61-5.96 2.69 2.79 5.02-2.79-5.61 5.96z" />
                   </svg>
                   <span>Nhắn Messenger</span>
                 </a>
@@ -1514,7 +1663,8 @@
     </div>
 
     <div class="drawer-search-wrap">
-      <input type="text" id="drawerSearchInput" class="drawer-search-input" placeholder="Nhập từ khóa cần tìm..." autocomplete="off">
+      <input type="text" id="drawerSearchInput" class="drawer-search-input" placeholder="Nhập từ khóa cần tìm..."
+        autocomplete="off">
       <button type="button" id="drawerSearchBtn" class="drawer-search-btn" aria-label="Tìm kiếm">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
           <circle cx="11" cy="11" r="8"></circle>
@@ -1532,14 +1682,22 @@
       <div class="drawer-accordion-group">
         <button type="button" class="drawer-accordion-btn">
           <span>CHỦ ĐỀ</span>
-          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
         </button>
         <div class="drawer-accordion-panel">
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="sinh-nhat">Bó Hoa Sinh Nhật</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="khai-truong">Hoa Khai Trương</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="20-11">Tri Ân Thầy Cô 20/11</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="ky-niem">Kỷ Niệm &amp; Tỏ Tình</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="de-ban">Hoa Để Bàn Mini</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="sinh-nhat">Bó Hoa Sinh
+            Nhật</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="khai-truong">Hoa Khai
+            Trương</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="20-11">Tri Ân Thầy Cô
+            20/11</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="ky-niem">Kỷ Niệm &amp;
+            Tỏ Tình</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="de-ban">Hoa Để Bàn
+            Mini</a>
         </div>
       </div>
 
@@ -1547,11 +1705,16 @@
       <div class="drawer-accordion-group">
         <button type="button" class="drawer-accordion-btn">
           <span>CHẤT LIỆU</span>
-          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
         </button>
         <div class="drawer-accordion-panel">
-          <a href="#products" class="drawer-sublink" data-filter-type="material" data-filter-val="kem-nhung">Kẽm Nhung Handmade (100%)</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="material" data-filter-val="giay-nhun">Hoa Giấy Nhún</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="material" data-filter-val="kem-nhung">Kẽm Nhung
+            Handmade (100%)</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="material" data-filter-val="giay-nhun">Hoa Giấy
+            Nhún</a>
           <a href="#products" class="drawer-sublink" data-filter-type="material" data-filter-val="len">Hoa Móc Len</a>
         </div>
       </div>
@@ -1560,14 +1723,22 @@
       <div class="drawer-accordion-group">
         <button type="button" class="drawer-accordion-btn">
           <span>SẢN PHẨM</span>
-          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
         </button>
         <div class="drawer-accordion-panel">
-          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="1">Bó Hoa Kẽm Nhung</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="3">Giỏ &amp; Hộp Hoa</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="4">Bình Hoa Để Bàn Mini</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="5">Lẵng Hoa Khai Trương</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="2">Hoa Lẻ &amp; Thiết Kế Riêng</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="1">Bó Hoa Kẽm
+            Nhung</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="3">Giỏ &amp; Hộp
+            Hoa</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="4">Bình Hoa Để Bàn
+            Mini</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="5">Lẵng Hoa Khai
+            Trương</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="category" data-filter-val="2">Hoa Lẻ &amp; Thiết
+            Kế Riêng</a>
         </div>
       </div>
 
@@ -1575,17 +1746,28 @@
       <div class="drawer-accordion-group">
         <button type="button" class="drawer-accordion-btn">
           <span>MÀU SẮC</span>
-          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
         </button>
         <div class="drawer-accordion-panel">
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="vang"><span class="color-dot color-dot-vang"></span> Vàng</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="do"><span class="color-dot color-dot-do"></span> Màu Đỏ</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="trang"><span class="color-dot color-dot-trang"></span> Trắng</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="hong"><span class="color-dot color-dot-hong"></span> Hồng</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="tim"><span class="color-dot color-dot-tim"></span> Tím</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="cam"><span class="color-dot color-dot-cam"></span> Cam</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="xanh"><span class="color-dot color-dot-xanh"></span> Xanh Lá</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="da-sac"><span class="color-dot color-dot-multi"></span> Kết Hợp</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="vang"><span
+              class="color-dot color-dot-vang"></span> Vàng</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="do"><span
+              class="color-dot color-dot-do"></span> Màu Đỏ</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="trang"><span
+              class="color-dot color-dot-trang"></span> Trắng</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="hong"><span
+              class="color-dot color-dot-hong"></span> Hồng</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="tim"><span
+              class="color-dot color-dot-tim"></span> Tím</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="cam"><span
+              class="color-dot color-dot-cam"></span> Cam</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="xanh"><span
+              class="color-dot color-dot-xanh"></span> Xanh Lá</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="color" data-filter-val="da-sac"><span
+              class="color-dot color-dot-multi"></span> Kết Hợp</a>
         </div>
       </div>
 
@@ -1593,13 +1775,20 @@
       <div class="drawer-accordion-group">
         <button type="button" class="drawer-accordion-btn">
           <span>ĐỐI TƯỢNG</span>
-          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
         </button>
         <div class="drawer-accordion-panel">
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="ky-niem">Tặng Người Yêu</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="sinh-nhat">Tặng Mẹ &amp; Phụ Nữ</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="20-11">Tặng Thầy Cô</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="khai-truong">Tặng Bạn Bè &amp; Đối Tác</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="ky-niem">Tặng Người
+            Yêu</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="sinh-nhat">Tặng Mẹ
+            &amp; Phụ Nữ</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="20-11">Tặng Thầy
+            Cô</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="occasion" data-filter-val="khai-truong">Tặng Bạn
+            Bè &amp; Đối Tác</a>
         </div>
       </div>
 
@@ -1607,15 +1796,23 @@
       <div class="drawer-accordion-group">
         <button type="button" class="drawer-accordion-btn">
           <span>LOẠI HOA</span>
-          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <svg class="drawer-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
         </button>
         <div class="drawer-accordion-panel">
           <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="tulip">Hoa Tulip</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="huong-duong">Hoa Hướng Dương</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="hoa-hong">Hoa Hồng</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="mau-don">Hoa Mẫu Đơn</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="hoa-ly-cuc">Hoa Ly &amp; Cúc Họa Mi</a>
-          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="baby-lavender">Baby &amp; Lavender</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="huong-duong">Hoa
+            Hướng Dương</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="hoa-hong">Hoa
+            Hồng</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="mau-don">Hoa Mẫu
+            Đơn</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="hoa-ly-cuc">Hoa Ly
+            &amp; Cúc Họa Mi</a>
+          <a href="#products" class="drawer-sublink" data-filter-type="flowerType" data-filter-val="baby-lavender">Baby
+            &amp; Lavender</a>
         </div>
       </div>
 
@@ -1626,12 +1823,19 @@
 
     <div class="drawer-footer">
       <a href="tel:0374905296" class="drawer-phone-link">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path
+            d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
+          </path>
+        </svg>
         <span>0374 905 296</span>
       </a>
 
       <div class="drawer-auth-box" id="drawerAuthBox">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
         <a href="./login.html" class="drawer-auth-link">Đăng nhập</a>
         <span>-</span>
         <a href="./register.html" class="drawer-auth-link">Đăng ký</a>
@@ -1640,9 +1844,18 @@
       <div class="drawer-social-follow">
         <span class="social-follow-label">Theo Dõi Chúng Tôi</span>
         <div class="drawer-social-icons">
-          <a href="https://www.facebook.com/profile.php?id=61582337523237" target="_blank" rel="noopener noreferrer" class="drawer-social-btn" title="Facebook"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg></a>
-          <a href="https://zalo.me/0374905296" target="_blank" rel="noopener noreferrer" class="drawer-social-btn" title="Zalo"><span style="font-size: 11px; font-weight: 800;">Zalo</span></a>
-          <a href="https://m.me/61582337523237" target="_blank" rel="noopener noreferrer" class="drawer-social-btn" title="Messenger"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.43 3.14 7.15.16.14.26.35.26.57v2.16c0 .54.55.9 1.03.66l2.36-1.18c.17-.08.35-.11.53-.08.85.23 1.75.36 2.68.36 5.64 0 10-4.13 10-9.64C22 6.13 17.64 2 12 2zm1.09 12.72l-2.61-2.79-5.1 2.79 5.61-5.96 2.69 2.79 5.02-2.79-5.61 5.96z"/></svg></a>
+          <a href="https://www.facebook.com/profile.php?id=61582337523237" target="_blank" rel="noopener noreferrer"
+            class="drawer-social-btn" title="Facebook"><svg width="18" height="18" viewBox="0 0 24 24"
+              fill="currentColor">
+              <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+            </svg></a>
+          <a href="https://zalo.me/0374905296" target="_blank" rel="noopener noreferrer" class="drawer-social-btn"
+            title="Zalo"><span style="font-size: 11px; font-weight: 800;">Zalo</span></a>
+          <a href="https://m.me/61582337523237" target="_blank" rel="noopener noreferrer" class="drawer-social-btn"
+            title="Messenger"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.43 3.14 7.15.16.14.26.35.26.57v2.16c0 .54.55.9 1.03.66l2.36-1.18c.17-.08.35-.11.53-.08.85.23 1.75.36 2.68.36 5.64 0 10-4.13 10-9.64C22 6.13 17.64 2 12 2zm1.09 12.72l-2.61-2.79-5.1 2.79 5.61-5.96 2.69 2.79 5.02-2.79-5.61 5.96z" />
+            </svg></a>
         </div>
       </div>
     </div>
@@ -1654,7 +1867,7 @@
   <div id="aiChatWidget"></div>
 
   <!-- SCRIPT ES6 MODULE CHÍNH -->
-  <script type="module" src="./js/main.js?v=20261115_google_area_rates_v1"></script>
+  <script type="module" src="./js/main.js?v=20261201_browse_v1"></script>
   <script type="module" src="./js/chatbot.js?v=20261114_filter_v7"></script>
 
 </body>

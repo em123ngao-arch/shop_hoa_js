@@ -7,4 +7,16 @@ export class EmailSenderPort {
   async sendPasswordChangedEmail({ email }) {
     throw new Error('Phương thức sendPasswordChangedEmail() chưa được triển khai');
   }
+
+  async sendOrderConfirmationEmail({ email, order }) {
+    return { sent: false };
+  }
+
+  async sendPaymentReceivedEmail({ email, order, amount }) {
+    return { sent: false };
+  }
+
+  async sendOrderStatusEmail({ email, order, status }) {
+    return { sent: false };
+  }
 }

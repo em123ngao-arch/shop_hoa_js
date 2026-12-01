@@ -6,6 +6,7 @@
 
 import { ValidationError, NotFoundError, ForbiddenError, UnauthorizedError, AuthenticationError } from '../domain/errors/DomainErrors.js';
 import { normalizeVnPhone } from '../domain/utils/phone.js';
+import { emitOperationalAlert } from '../infrastructure/alerts/AlertNotifier.js';
 
 export class PaymentService {
   /**
@@ -13,12 +14,13 @@ export class PaymentService {
    * @param {string} [sepayApiToken='']
    * @param {Object} [bankConfig={}]
    */
-  constructor(orderRepository, sepayApiToken = '', bankConfig = {}, notificationRepository = null) {
+  constructor(orderRepository, sepayApiToken = '', bankConfig = {}, notificationRepository = null, emailSender = null) {
     this.orderRepo = orderRepository;
     this.sepayApiToken = sepayApiToken;
     this.bankConfig = bankConfig;
     this.liveEnabled = bankConfig.liveEnabled === true || String(process.env.SEPAY_LIVE_ENABLED || '').toLowerCase() === 'true';
     this.notifRepo = notificationRepository;
+    this.emailSender = emailSender;
   }
 
   /**
@@ -96,6 +98,12 @@ export class PaymentService {
     if (result.cancelled && !result.duplicate && result.recorded) {
       const orderCode = result.order?.order_code || result.order?.orderCode || orderId;
       console.warn(`[SePay Warning] Đơn hàng #${orderCode} đã bị hủy trước đó nhưng nhận được khoản thanh toán ${amount.toLocaleString()}đ (Mã GD: ${providerTxId}). Đã lưu vết payment_transactions để kế toán hoàn tiền thủ công.`);
+      emitOperationalAlert({
+        level: 'warn',
+        event: 'SEPAY_LATE_PAYMENT_CANCELLED',
+        message: `Đơn #${orderCode} đã hủy nhưng nhận chuyển khoản ${amount}đ (GD: ${providerTxId})`,
+        metadata: { orderId, orderCode, amount, providerTxId }
+      }).catch(() => { });
     }
 
     if (result.recorded && !result.cancelled && this.notifRepo) {
@@ -109,7 +117,7 @@ export class PaymentService {
             message: `Tiệm đã nhận được khoản thanh toán ${Number(amount).toLocaleString('vi-VN')}₫ cho đơn hàng #${code}.`
           }).catch(err => console.error('[PaymentService] Lỗi tạo thông báo thanh toán:', err.message));
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return result;
@@ -150,7 +158,8 @@ export class PaymentService {
       }
       try {
         const response = await fetch(`https://my.sepay.vn/userapi/transactions/list?search=${encodeURIComponent(intent.referenceCode)}`, {
-          headers: { Authorization: `Bearer ${this.sepayApiToken}`, 'Content-Type': 'application/json' }
+          headers: { Authorization: `Bearer ${this.sepayApiToken}`, 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(8000)
         });
         if (response.ok) {
           const payload = await response.json();
@@ -162,9 +171,11 @@ export class PaymentService {
           });
           if (match) {
             const received = Number(match.amount_in || match.amount || 0);
-            const record = await this.orderRepo.recordPaymentIntent({ paymentIntentId: intent.id,
+            const record = await this.orderRepo.recordPaymentIntent({
+              paymentIntentId: intent.id,
               providerTxId: String(match.id || match.transaction_id), amount: received,
-              transaction: { bankBrand: match.bank_brand_name || 'SePay', accountNumber: match.account_number || '', transactionDate: match.transaction_date } });
+              transaction: { bankBrand: match.bank_brand_name || 'SePay', accountNumber: match.account_number || '', transactionDate: match.transaction_date }
+            });
             if (record.processed) return { paid: true, settled: true, order: await this.orderRepo.findOrderById(order.id), paymentIntent: intent };
           }
         }
@@ -199,6 +210,10 @@ export class PaymentService {
       };
     }
 
+    if ((process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') || !this.liveEnabled) {
+      return { paid: false, order, message: 'Local simulation mode; chưa bật đối soát ngân hàng thật.' };
+    }
+
     // Neu khong co API Token SePay: tra ve che do Sandbox / chua thanh toan
     if (!this.sepayApiToken) {
       return { paid: false, order, message: 'SePay Sandbox Mode (No API Token)' };
@@ -212,7 +227,8 @@ export class PaymentService {
         headers: {
           'Authorization': `Bearer ${this.sepayApiToken}`,
           'Content-Type': 'application/json'
-        }
+        },
+        signal: AbortSignal.timeout(8000)
       });
       if (res.ok) {
         const data = await res.json();
@@ -326,6 +342,14 @@ export class PaymentService {
     });
     if (intent?.ambiguous) {
       const recorded = await storeUnmatched();
+      if (!recorded.duplicate) {
+        emitOperationalAlert({
+          level: 'warn',
+          event: 'SEPAY_AMBIGUOUS_PAYMENT',
+          message: `Chuyển khoản ${amount}đ chứa nhiều mã thanh toán (${providerTxId}) cần đối soát`,
+          metadata: { providerTxId, amount, content }
+        }).catch(() => { });
+      }
       return { success: true, processed: false, duplicate: Boolean(recorded.duplicate), unmatched: true, needsReview: true, reason: 'ambiguous_reference' };
     }
     if (intent) {
@@ -340,11 +364,21 @@ export class PaymentService {
         }
       });
 
-      if (result.processed && !result.cancelled && this.notifRepo) {
+      if (result.needsReview && !result.duplicate) {
+        emitOperationalAlert({
+          level: 'warn',
+          event: result.cancelled ? 'SEPAY_LATE_PAYMENT_CANCELLED' : 'SEPAY_PAYMENT_NEEDS_REVIEW',
+          message: `Giao dịch ${providerTxId} (${amount}đ) cần đối soát thủ công cho intent ${intent.referenceCode}`,
+          metadata: { providerTxId, amount, intentId: intent.id, cancelled: Boolean(result.cancelled) }
+        }).catch(() => { });
+      }
+
+      if (result.processed && !result.cancelled) {
         const targetOrderId = intent.order_id || intent.orderId;
         if (targetOrderId) {
           this.orderRepo.findOrderById(targetOrderId).then(order => {
-            if (order?.userId) {
+            if (!order) return;
+            if (order.userId && this.notifRepo) {
               const code = order.orderCode || order.order_code || order.id;
               this.notifRepo.createNotification({
                 userId: order.userId,
@@ -353,7 +387,11 @@ export class PaymentService {
                 message: `Tiệm đã nhận được khoản thanh toán ${Number(amount).toLocaleString('vi-VN')}₫ cho đơn hàng #${code}.`
               }).catch(err => console.error('[PaymentService] Lỗi tạo thông báo thanh toán intent:', err.message));
             }
-          }).catch(() => {});
+            const recipientEmail = order.customerEmail || order.email;
+            if (recipientEmail && this.emailSender?.sendPaymentReceivedEmail) {
+              this.emailSender.sendPaymentReceivedEmail({ email: recipientEmail, order, amount }).catch(() => { });
+            }
+          }).catch(() => { });
         }
       }
 
@@ -364,6 +402,14 @@ export class PaymentService {
     const candidate = await this.orderRepo.findSepayOrderByContent(content);
     if (!candidate) {
       const recorded = await storeUnmatched();
+      if (!recorded.duplicate) {
+        emitOperationalAlert({
+          level: 'warn',
+          event: 'SEPAY_UNMATCHED_PAYMENT',
+          message: `Nhận chuyển khoản ${amount}đ chưa khớp mã đơn (${providerTxId})`,
+          metadata: { providerTxId, amount, content }
+        }).catch(() => { });
+      }
       return { success: true, processed: false, duplicate: Boolean(recorded.duplicate), unmatched: true, needsReview: true };
     }
 

@@ -2,14 +2,52 @@ name: TiDB Cloud & Fullstack CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, master, cautrucmoi, develop ]
+    branches: [ main, master, cautrucmoi, develop, 'feature/**' ]
   pull_request:
     branches: [ main, master, cautrucmoi, develop ]
   workflow_dispatch: # Cho phép kích hoạt thủ công bằng nút "Run workflow" trên GitHub
 
 jobs:
+  verify-unit-security-e2e:
+    name: Unit, Security & Playwright E2E Verification
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: "test"
+      DATABASE_URL: "mysql://ci_runner:ci_placeholder@127.0.0.1:3306/shophoa_ci"
+      JWT_SECRET: "ci_cd_test_secret_for_automated_verification_at_least_64_characters_long_123456789"
+
+    steps:
+      - name: 1. Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: 2. Thiết lập Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: 3. Cài đặt Dependencies & Prisma Client
+        run: |
+          npm ci
+          npx prisma generate
+
+      - name: 4. Kiểm tra cú pháp máy chủ & scripts
+        run: |
+          node --check server.js
+          node --check scripts/apply-tidb-migrations.js
+
+      - name: 5. Chạy Unit & Security Hardening Tests
+        run: node --test tests/unit/catalog-color-price-filter.test.js tests/unit/security-hardening.test.js
+
+      - name: 6. Cài đặt Playwright Chromium & Chạy Storefront E2E Tests
+        run: |
+          npx playwright install --with-deps chromium
+          node --test tests/e2e/storefront-browse-search.test.js
+
   tidb-sync-and-test:
-    name: Sync TiDB Schema & Run Verification
+    name: Sync TiDB Schema & Run Auth Verification
+    needs: verify-unit-security-e2e
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref_name == 'main' || github.ref_name == 'master' || github.ref_name == 'cautrucmoi' || github.ref_name == 'develop' }}
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: ${{ secrets.TIDB_DATABASE_URL }}
@@ -36,13 +74,13 @@ jobs:
       - name: 5. Tự động đồng bộ Schema & Metadata lên TiDB Cloud
         if: env.TIDB_DATABASE_URL != ''
         run: |
-          echo "🔄 Đang thực thi DDL và chuẩn hóa Metadata lên TiDB Cloud..."
+          echo "Đang thực thi DDL và chuẩn hóa Metadata lên TiDB Cloud..."
           node scripts/apply-tidb-migrations.js
-          echo "✅ Đã đồng bộ cấu trúc bảng và dữ liệu phân loại lên TiDB Cloud thành công!"
+          echo "Đã đồng bộ cấu trúc bảng và dữ liệu phân loại lên TiDB Cloud thành công!"
 
       - name: 6. Chạy kiểm thử xác thực tự động
         if: env.TIDB_DATABASE_URL != ''
         run: |
-          echo "🧪 Chạy bộ test tích hợp hệ thống xác thực..."
+          echo "Chạy bộ test tích hợp hệ thống xác thực..."
           node test-auth-http.js
 

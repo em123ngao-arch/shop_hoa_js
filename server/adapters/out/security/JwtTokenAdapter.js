@@ -36,7 +36,7 @@ export class JwtTokenAdapter extends TokenPort {
    */
   verify(token) {
     try {
-      return jwt.verify(token, this.secret);
+      return jwt.verify(token, this.secret, { algorithms: ['HS256'] });
     } catch (err) {
       if (err.name === 'TokenExpiredError') {
         throw new AuthenticationError('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại');

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   filterCatalogProducts,
+  sortCatalogProducts,
   matchProductColor,
   matchFlowerType,
   matchOccasion,
@@ -87,5 +88,38 @@ test('matchMaterial lọc đúng chất liệu kẽm nhung, giấy nhún, len', 
 
   const giayNhun = mockProducts.filter(p => matchMaterial(p, 'giay-nhun'));
   assert.equal(giayNhun.length, 0, 'Không có mẫu giấy nhún trong mock');
+});
+
+test('matchProductColor đồng bộ ket-hop với da-sac cho sản phẩm mặc định', () => {
+  assert.equal(matchProductColor({ id: 'P1', color: 'ket-hop', name: 'Bó hoa A' }, 'da-sac'), true);
+  assert.equal(matchProductColor({ id: 'P2', color: 'da-sac', name: 'Bó hoa B' }, 'ket-hop'), true);
+  assert.equal(matchProductColor({ id: 'P3', color: 'ket-hop', name: 'Bó hoa C' }, 'cam'), false);
+});
+
+test('sortCatalogProducts sắp xếp mới nhất theo createdAt (hỗ trợ ID base-36) và bán chạy theo soldCount/badge', () => {
+  const mixed = [
+    { id: 'PROD-005', name: 'Mẫu cũ 5', price: 200000, createdAt: '2026-10-01T10:00:00.000Z', soldCount: 2, badge: '' },
+    { id: 'PROD-ML09XYZ', name: 'Mẫu Admin vừa thêm', price: 300000, createdAt: '2026-12-01T08:00:00.000Z', soldCount: 0, badge: '' },
+    { id: 'PROD-002', name: 'Mẫu nổi bật badge', price: 250000, createdAt: '2026-09-01T10:00:00.000Z', soldCount: 0, badge: 'Bán chạy' },
+    { id: 'PROD-001', name: 'Mẫu bán chạy thật', price: 180000, createdAt: '2026-08-01T10:00:00.000Z', soldCount: 14, badge: '' }
+  ];
+
+  const byNewest = sortCatalogProducts(mixed, 'newest');
+  assert.equal(byNewest[0].id, 'PROD-ML09XYZ', 'Sản phẩm có createdAt mới nhất dù ID base-36 phải lên đầu');
+
+  const byBestseller = filterCatalogProducts(mixed, { sort: 'bestseller' });
+  assert.equal(byBestseller[0].id, 'PROD-001', 'Sản phẩm có soldCount cao nhất đứng đầu');
+  assert.equal(byBestseller[1].id, 'PROD-005', 'Sản phẩm có soldCount = 2 đứng thứ 2');
+  assert.equal(byBestseller[2].id, 'PROD-002', 'Cùng soldCount = 0 thì ưu tiên badge Bán chạy');
+});
+
+test('filterCatalogProducts tách đúng ranh giới từ màu sắc (tìm "Mẫu Đơn" không khớp nhầm hoa màu đỏ)', () => {
+  const sample = [
+    { id: 'P-RED', name: 'Bó Hoa Hồng Nhung Đỏ', price: 300000, color: 'do', description: 'Hoa hồng đỏ' },
+    { id: 'P-PEONY', name: 'Hộp Hoa Mẫu Đơn Hồng', price: 450000, color: 'hong', description: 'Mẫu đơn hồng phấn' }
+  ];
+  const res = filterCatalogProducts(sample, { searchTerm: 'Mẫu Đơn' });
+  assert.equal(res.length, 1);
+  assert.equal(res[0].id, 'P-PEONY');
 });
 

@@ -1,26 +1,25 @@
 import { PrismaClient } from '@prisma/client';
 
-async function sendDebug(msg) {
-  try {
-    await fetch('https://ntfy.sh/shophoa_ci_error_9988', {
-      method: 'POST',
-      body: String(msg)
-    });
-  } catch {}
+function logStep(msg, isError = false) {
+  if (isError) {
+    console.error(`[TiDB Migration] ${msg}`);
+  } else {
+    console.log(`[TiDB Migration] ${msg}`);
+  }
 }
 
 async function main() {
-  await sendDebug('Bắt đầu apply-tidb-migrations');
+  logStep('Bắt đầu apply-tidb-migrations');
   console.log('======================================================');
-  console.log('🔄 BẮT ĐẦU ĐỒNG BỘ DDL & DỮ LIỆU LÊN DATABASE / TIDB');
+  console.log('BẮT ĐẦU ĐỒNG BỘ DDL & DỮ LIỆU LÊN DATABASE / TIDB');
   console.log('======================================================\n');
 
   try {
     let dbUrl = process.env.DATABASE_URL || process.env.TIDB_DATABASE_URL;
-    await sendDebug(`URL exists: ${Boolean(dbUrl)}, length: ${dbUrl ? dbUrl.length : 0}`);
+    logStep(`URL exists: ${Boolean(dbUrl)}`);
 
     if (!dbUrl) {
-      await sendDebug('ERROR: No DATABASE_URL or TIDB_DATABASE_URL found');
+      logStep('ERROR: No DATABASE_URL or TIDB_DATABASE_URL found', true);
       process.exit(1);
     }
 
@@ -29,16 +28,14 @@ async function main() {
       dbUrl += (dbUrl.includes('?') ? '&' : '?') + 'sslaccept=strict';
     }
 
-    const hostPart = dbUrl.split('@')[1] ? dbUrl.split('@')[1].split('/')[0] : 'hidden';
-    await sendDebug(`Connecting to host with SSL: ${hostPart}`);
+    logStep('Connecting to database with SSL...');
 
     const prisma = new PrismaClient({
       datasources: { db: { url: dbUrl } }
     });
 
-    await sendDebug('Running SELECT 1...');
-    await prisma.$queryRawUnsafe('SELECT 1');
-    await sendDebug('SELECT 1 success!');
+    await prisma.$queryRaw`SELECT 1`;
+    logStep('Database connection SELECT 1 OK');
 
     const ddlStatements = [
       "ALTER TABLE `products` ADD COLUMN IF NOT EXISTS `color` VARCHAR(50) DEFAULT 'ket-hop'",
@@ -55,10 +52,10 @@ async function main() {
       try {
         await prisma.$executeRawUnsafe(sql);
       } catch (e) {
-        await sendDebug(`DDL warning: ${e.message}`);
+        logStep(`DDL notice: ${e.message}`);
       }
     }
-    await sendDebug('DDL executed successfully!');
+    logStep('DDL executed successfully');
 
     const METADATA_MAPPING = {
       'PROD-001': { color: 'hong', flower_type: 'tulip', occasion: 'sinh-nhat', material: 'kem-nhung' },
@@ -84,25 +81,30 @@ async function main() {
 
     for (const [id, meta] of Object.entries(METADATA_MAPPING)) {
       try {
-        await prisma.$executeRawUnsafe(
-          `UPDATE \`products\` SET \`color\` = '${meta.color}', \`flower_type\` = '${meta.flower_type}', \`occasion\` = '${meta.occasion}', \`material\` = '${meta.material}' WHERE \`id\` = '${id}'`
-        );
+        await prisma.$executeRaw`
+          UPDATE products
+          SET color = ${meta.color},
+              flower_type = ${meta.flower_type},
+              occasion = ${meta.occasion},
+              material = ${meta.material}
+          WHERE id = ${id}
+        `;
       } catch (e) {
-        await sendDebug(`Update warning ${id}: ${e.message}`);
+        logStep(`Update notice ${id}: ${e.message}`);
       }
     }
-    await sendDebug('Metadata updated successfully!');
+    logStep('Metadata updated successfully');
 
     const prods = await prisma.products.findMany({
       take: 3,
       select: { id: true, name: true, color: true }
     });
-    await sendDebug(`SUCCESS: Products query OK: ${prods.map(p => p.id).join(', ')}`);
+    logStep(`Products query OK: ${prods.map(p => p.id).join(', ')}`);
     await prisma.$disconnect();
     process.exit(0);
   } catch (err) {
     console.error('Fatal error in migration:', err);
-    await sendDebug(`FATAL EXCEPTION: ${err.message}\nStack: ${err.stack}`);
+    logStep(`FATAL EXCEPTION: ${err.message}`, true);
     process.exit(1);
   }
 }

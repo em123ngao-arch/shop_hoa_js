@@ -5,20 +5,52 @@
 
 import { ValidationError, NotFoundError } from '../../../domain/errors/DomainErrors.js';
 
+function sanitizeSafeMediaUrl(raw, fallback = './images/300.webp') {
+  const val = String(raw || '').trim();
+  if (!val) return fallback;
+  if (/^(?:\/|\.\/)(?!\/)/.test(val)) return val;
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return val;
+  } catch { }
+  throw new ValidationError('URL hình ảnh không hợp lệ (chỉ chấp nhận đường dẫn nội bộ hoặc http/https)');
+}
+
+function sanitizeSafeLinkUrl(raw, fallback = '#products') {
+  const val = String(raw || '').trim();
+  if (!val) return fallback;
+  if (val.startsWith('#') || /^(?:\/|\.\/)(?!\/)/.test(val)) return val;
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return val;
+  } catch { }
+  throw new ValidationError('Đường dẫn liên kết banner không hợp lệ');
+}
+
 export class PrismaCatalogRepository {
   constructor(prismaClient) {
     this.prisma = prismaClient;
   }
 
+  #normalizeProductColor(rawColor) {
+    const clean = String(rawColor || '').trim().toLowerCase();
+    if (!clean || clean === 'ket-hop') return 'da-sac';
+    return clean;
+  }
+
   /**
    * Helper chuyen doi san pham sang DTO chuan tuong thich 100% ca camelCase va snake_case cho Frontend
    */
-  #mapProductToDTO(p) {
+  #mapProductToDTO(p, soldCountMap = null) {
     if (!p) return null;
     const validReviews = (p.reviews || []).filter(r => !r.is_hidden);
     const avgRating = validReviews.length > 0
       ? Math.round((validReviews.reduce((sum, r) => sum + r.rating, 0) / validReviews.length) * 10) / 10
       : null;
+    const normalizedColor = this.#normalizeProductColor(p.color);
+    const soldCount = soldCountMap
+      ? (soldCountMap.get(String(p.id)) || 0)
+      : (Number(p.soldCount ?? p.sold_count) || 0);
 
     return {
       id: p.id,
@@ -29,11 +61,13 @@ export class PrismaCatalogRepository {
       costPrice: p.cost_price,
       cost_price: p.cost_price,
       stock: p.stock,
+      soldCount,
+      sold_count: soldCount,
       image: p.image_url,
       image_url: p.image_url,
       description: p.description,
       badge: p.badge || '',
-      color: p.color || 'ket-hop',
+      color: normalizedColor,
       flowerType: p.flower_type || 'khac',
       flower_type: p.flower_type || 'khac',
       occasion: p.occasion || 'tat-ca',
@@ -48,6 +82,28 @@ export class PrismaCatalogRepository {
       is_active: p.is_active,
       createdAt: p.created_at
     };
+  }
+
+  async #getSoldCountMap() {
+    if (typeof this.prisma.order_items?.groupBy !== 'function') {
+      return null;
+    }
+    try {
+      const grouped = await this.prisma.order_items.groupBy({
+        by: ['product_id'],
+        where: {
+          orders: {
+            status: { not: 'cancelled' }
+          }
+        },
+        _sum: { quantity: true }
+      });
+      return new Map(
+        grouped.map(row => [String(row.product_id), Number(row._sum?.quantity || 0)])
+      );
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -95,21 +151,31 @@ export class PrismaCatalogRepository {
       // Cơ chế tự phục hồi (Fault-Tolerance): Nếu CSDL đám mây (TiDB Cloud) chưa kịp chạy DDL thêm cột mới,
       // tự động fallback truy vấn raw an toàn để đảm bảo Storefront 100% không bao giờ bị sập (Zero Downtime)
       const isColumnErr = dbErr.message && (
-        dbErr.message.includes('Unknown column') || 
-        dbErr.message.includes('column') || 
-        dbErr.code === 'P2021' || 
+        dbErr.message.includes('Unknown column') ||
+        dbErr.message.includes('column') ||
+        dbErr.code === 'P2021' ||
         dbErr.code === 'P2022'
       );
       if (isColumnErr) {
-        console.warn('[PrismaCatalogRepository] CSDL thiếu cột phân loại mới, kích hoạt fallback raw query an toàn...');
-        const whereClause = activeOnly ? 'WHERE `is_active` = 1' : '';
-        const limitClause = (limit && Number(limit) > 0) ? `LIMIT ${Number(limit)}` : '';
-        records = await this.prisma.$queryRawUnsafe(`SELECT * FROM \`products\` ${whereClause} ORDER BY \`id\` ASC ${limitClause}`);
+        console.warn('[PrismaCatalogRepository] CSDL thiếu cột phân loại mới, kích hoạt fallback query tham số hóa an toàn...');
+        const safeLimit = limit && Number.isSafeInteger(Number(limit)) && Number(limit) > 0
+          ? Math.min(Number(limit), 500)
+          : null;
+        if (activeOnly && safeLimit) {
+          records = await this.prisma.$queryRaw`SELECT * FROM products WHERE is_active = 1 ORDER BY id ASC LIMIT ${safeLimit}`;
+        } else if (activeOnly) {
+          records = await this.prisma.$queryRaw`SELECT * FROM products WHERE is_active = 1 ORDER BY id ASC`;
+        } else if (safeLimit) {
+          records = await this.prisma.$queryRaw`SELECT * FROM products ORDER BY id ASC LIMIT ${safeLimit}`;
+        } else {
+          records = await this.prisma.$queryRaw`SELECT * FROM products ORDER BY id ASC`;
+        }
       } else {
         throw dbErr;
       }
     }
-    return records.map(p => this.#mapProductToDTO(p));
+    const soldCountMap = await this.#getSoldCountMap();
+    return records.map(p => this.#mapProductToDTO(p, soldCountMap));
   }
 
   /**
@@ -118,6 +184,7 @@ export class PrismaCatalogRepository {
   async findProductById(id) {
     if (!id) return null;
     const cleanId = String(id).trim();
+    if (!cleanId || cleanId.length > 64) return null;
 
     // 1. Tim truc tiep theo ID
     let raw;
@@ -128,13 +195,13 @@ export class PrismaCatalogRepository {
       });
     } catch (dbErr) {
       const isColumnErr = dbErr.message && (
-        dbErr.message.includes('Unknown column') || 
-        dbErr.message.includes('column') || 
-        dbErr.code === 'P2021' || 
+        dbErr.message.includes('Unknown column') ||
+        dbErr.message.includes('column') ||
+        dbErr.code === 'P2021' ||
         dbErr.code === 'P2022'
       );
       if (isColumnErr) {
-        const rows = await this.prisma.$queryRawUnsafe(`SELECT * FROM \`products\` WHERE \`id\` = '${cleanId}' LIMIT 1`);
+        const rows = await this.prisma.$queryRaw`SELECT * FROM products WHERE id = ${cleanId} LIMIT 1`;
         raw = rows[0] || null;
       } else {
         throw dbErr;
@@ -149,8 +216,8 @@ export class PrismaCatalogRepository {
           where: { id: paddedId },
           include: { categories: true, reviews: true }
         });
-      } catch (dbErr) {
-        const rows = await this.prisma.$queryRawUnsafe(`SELECT * FROM \`products\` WHERE \`id\` = '${paddedId}' LIMIT 1`);
+      } catch {
+        const rows = await this.prisma.$queryRaw`SELECT * FROM products WHERE id = ${paddedId} LIMIT 1`;
         raw = rows[0] || null;
       }
     }
@@ -163,23 +230,34 @@ export class PrismaCatalogRepository {
    */
   async createProduct(data) {
     const id = data.id || `PROD-${Date.now().toString(36).toUpperCase()}`;
+    const name = String(data.name || '').trim();
+    const price = Math.round(Number(data.price));
+    const originalPrice = Math.round(Number(data.originalPrice ?? data.original_price ?? price));
+    const costPrice = Math.round(Number(data.costPrice ?? data.cost_price ?? 0));
     const stock = Number(data.stock || 0);
-    if (Number.isNaN(stock) || stock < 0) {
-      throw new ValidationError('Số lượng tồn kho ban đầu không được là số âm');
+    if (!name || name.length > 200) {
+      throw new ValidationError('Tên mẫu hoa không hợp lệ (1–200 ký tự)');
     }
+    if (!Number.isSafeInteger(price) || price < 0 || !Number.isSafeInteger(originalPrice) || originalPrice < 0 || !Number.isSafeInteger(costPrice) || costPrice < 0) {
+      throw new ValidationError('Giá bán, giá gốc và giá vốn phải là số nguyên không âm');
+    }
+    if (!Number.isSafeInteger(stock) || stock < 0) {
+      throw new ValidationError('Số lượng tồn kho ban đầu phải là số nguyên không âm');
+    }
+    const imageUrl = sanitizeSafeMediaUrl(data.image || data.image_url, './images/300.webp');
     const raw = await this.prisma.products.create({
       data: {
         id,
         category_id: String(data.categoryId || data.category_id || '1'),
-        name: data.name.trim(),
-        price: Number(data.price),
-        original_price: Number(data.originalPrice || data.original_price || data.price),
-        cost_price: Number(data.costPrice || data.cost_price || 0),
+        name,
+        price,
+        original_price: originalPrice,
+        cost_price: costPrice,
         stock,
-        image_url: data.image || data.image_url || './images/300.png',
-        description: data.description || '',
+        image_url: imageUrl,
+        description: String(data.description || ''),
         badge: data.badge || null,
-        color: data.color || 'ket-hop',
+        color: this.#normalizeProductColor(data.color),
         flower_type: data.flowerType || data.flower_type || 'khac',
         occasion: data.occasion || 'tat-ca',
         material: data.material || 'kem-nhung',
@@ -195,41 +273,54 @@ export class PrismaCatalogRepository {
    */
   async updateProduct(id, data) {
     const updatePayload = {};
-    if (data.name !== undefined) updatePayload.name = data.name.trim();
-    if (data.price !== undefined) updatePayload.price = Number(data.price);
+    if (data.name !== undefined) {
+      const cleanName = String(data.name).trim();
+      if (!cleanName || cleanName.length > 200) throw new ValidationError('Tên mẫu hoa không hợp lệ');
+      updatePayload.name = cleanName;
+    }
+    if (data.price !== undefined) {
+      const p = Math.round(Number(data.price));
+      if (!Number.isSafeInteger(p) || p < 0) throw new ValidationError('Giá bán phải là số nguyên không âm');
+      updatePayload.price = p;
+    }
     if (data.originalPrice !== undefined || data.original_price !== undefined) {
-      updatePayload.original_price = Number(data.originalPrice ?? data.original_price);
+      const op = Math.round(Number(data.originalPrice ?? data.original_price));
+      if (!Number.isSafeInteger(op) || op < 0) throw new ValidationError('Giá gốc phải là số nguyên không âm');
+      updatePayload.original_price = op;
     }
     if (data.costPrice !== undefined || data.cost_price !== undefined) {
-      updatePayload.cost_price = Number(data.costPrice ?? data.cost_price);
+      const cp = Math.round(Number(data.costPrice ?? data.cost_price));
+      if (!Number.isSafeInteger(cp) || cp < 0) throw new ValidationError('Giá vốn phải là số nguyên không âm');
+      updatePayload.cost_price = cp;
     }
     if (data.stockDelta !== undefined) {
       const delta = Number(data.stockDelta);
-      if (!Number.isNaN(delta)) {
-        if (delta < 0 && typeof this.prisma.products.findUnique === 'function') {
-          const current = await this.prisma.products.findUnique({
-            where: { id: String(id) },
-            select: { stock: true }
-          });
-          if (current && (Number(current.stock || 0) + delta) < 0) {
-            throw new ValidationError(`Số lượng tồn kho không đủ để giảm (tồn kho hiện tại: ${current.stock}, không thể giảm ${Math.abs(delta)})`);
-          }
-        }
-        updatePayload.stock = { increment: delta };
+      if (!Number.isSafeInteger(delta)) {
+        throw new ValidationError('Biến động tồn kho không hợp lệ');
       }
+      if (delta < 0 && typeof this.prisma.products.findUnique === 'function') {
+        const current = await this.prisma.products.findUnique({
+          where: { id: String(id) },
+          select: { stock: true }
+        });
+        if (current && (Number(current.stock || 0) + delta) < 0) {
+          throw new ValidationError(`Số lượng tồn kho không đủ để giảm (tồn kho hiện tại: ${current.stock}, không thể giảm ${Math.abs(delta)})`);
+        }
+      }
+      updatePayload.stock = { increment: delta };
     } else if (data.stock !== undefined) {
       const targetStock = Number(data.stock);
-      if (Number.isNaN(targetStock) || targetStock < 0) {
+      if (!Number.isSafeInteger(targetStock) || targetStock < 0) {
         throw new ValidationError('Số lượng tồn kho không được là số âm');
       }
       updatePayload.stock = targetStock;
     }
     if (data.image !== undefined || data.image_url !== undefined) {
-      updatePayload.image_url = data.image ?? data.image_url;
+      updatePayload.image_url = sanitizeSafeMediaUrl(data.image ?? data.image_url, './images/300.webp');
     }
     if (data.description !== undefined) updatePayload.description = data.description;
     if (data.badge !== undefined) updatePayload.badge = data.badge;
-    if (data.color !== undefined) updatePayload.color = data.color;
+    if (data.color !== undefined) updatePayload.color = this.#normalizeProductColor(data.color);
     if (data.flowerType !== undefined || data.flower_type !== undefined) {
       updatePayload.flower_type = data.flowerType ?? data.flower_type;
     }
@@ -365,8 +456,8 @@ export class PrismaCatalogRepository {
   async createBanner(data) {
     const id = String(data.id || `BANNER-${Date.now().toString(36).toUpperCase()}`);
     const title = (data.tenbanner || data.title || 'Banner Mới').trim();
-    const img = data.hinhbanner || data.image_url || data.image || './images/300.png';
-    const link = data.link_url || data.link || '#products';
+    const img = sanitizeSafeMediaUrl(data.hinhbanner || data.image_url || data.image, './images/350.webp');
+    const link = sanitizeSafeLinkUrl(data.link_url || data.link, '#products');
     const order = Number(data.order ?? data.display_order ?? 1);
     const active = data.active !== undefined ? Boolean(data.active) : (data.is_active !== undefined ? Boolean(data.is_active) : true);
     const tag = data.tag || null;
@@ -383,6 +474,9 @@ export class PrismaCatalogRepository {
     if (data.endDate || data.end_date) {
       const d = new Date(data.endDate || data.end_date);
       if (!Number.isNaN(d.getTime())) endDate = d;
+    }
+    if (startDate && endDate && startDate > endDate) {
+      throw new ValidationError('Ngày kết thúc banner phải lớn hơn hoặc bằng ngày bắt đầu');
     }
 
     const raw = await this.prisma.banners.create({
@@ -413,10 +507,10 @@ export class PrismaCatalogRepository {
       updateData.title = String(data.tenbanner ?? data.title).trim();
     }
     if (data.hinhbanner !== undefined || data.image_url !== undefined || data.image !== undefined) {
-      updateData.image_url = data.hinhbanner ?? data.image_url ?? data.image;
+      updateData.image_url = sanitizeSafeMediaUrl(data.hinhbanner ?? data.image_url ?? data.image, './images/350.webp');
     }
     if (data.link_url !== undefined || data.link !== undefined) {
-      updateData.link_url = data.link_url ?? data.link;
+      updateData.link_url = sanitizeSafeLinkUrl(data.link_url ?? data.link, '#products');
     }
     if (data.order !== undefined || data.display_order !== undefined) {
       updateData.display_order = Number(data.order ?? data.display_order);
@@ -580,16 +674,38 @@ export class PrismaCatalogRepository {
 
     const id = data.id || `vouch-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const discountType = data.discountType === 'fixed' ? 'fixed' : 'percent';
-    const discountValue = Number(data.discountValue ?? data.discountPercent) || 0;
-    const minOrder = Number(data.minOrder) || 0;
-    const maxDiscount = (discountType === 'percent' && data.maxDiscount) ? Number(data.maxDiscount) : null;
+    const discountValue = Math.round(Number(data.discountValue ?? data.discountPercent));
+    if (!Number.isSafeInteger(discountValue) || discountValue <= 0) {
+      throw new ValidationError('Giá trị giảm giá phải là số nguyên lớn hơn 0');
+    }
+    if (discountType === 'percent' && discountValue > 100) {
+      throw new ValidationError('Mức giảm theo phần trăm không được vượt quá 100%');
+    }
+    const minOrder = Math.round(Number(data.minOrder || 0));
+    if (!Number.isSafeInteger(minOrder) || minOrder < 0) {
+      throw new ValidationError('Đơn tối thiểu không được là số âm');
+    }
+    const maxDiscount = (discountType === 'percent' && data.maxDiscount !== undefined && data.maxDiscount !== null && data.maxDiscount !== '')
+      ? Math.round(Number(data.maxDiscount))
+      : null;
+    if (maxDiscount !== null && (!Number.isSafeInteger(maxDiscount) || maxDiscount <= 0)) {
+      throw new ValidationError('Giảm tối đa phải lớn hơn 0');
+    }
     const scope = ['all', 'category', 'product'].includes(data.scope) ? data.scope : 'all';
     const targetCategoryIds = Array.isArray(data.targetCategoryIds) ? JSON.stringify(data.targetCategoryIds) : null;
     const targetProductIds = Array.isArray(data.targetProductIds) ? JSON.stringify(data.targetProductIds) : null;
-    const usageLimit = Number(data.usageLimit) > 0 ? Number(data.usageLimit) : 100;
-    const usedCount = Number(data.usedCount) || 0;
+    const usageLimit = (data.usageLimit === undefined || data.usageLimit === null || data.usageLimit === '') ? 100 : Math.round(Number(data.usageLimit));
+    if (!Number.isSafeInteger(usageLimit) || usageLimit < 1) {
+      throw new ValidationError('Giới hạn lượt dùng voucher phải từ 1 trở lên');
+    }
+    const usedCount = Math.max(0, Math.round(Number(data.usedCount) || 0));
     const startDate = data.startDate ? new Date(data.startDate) : null;
     const endDate = data.endDate ? new Date(data.endDate) : null;
+    if (startDate && Number.isNaN(startDate.getTime())) throw new ValidationError('Ngày bắt đầu voucher không hợp lệ');
+    if (endDate && Number.isNaN(endDate.getTime())) throw new ValidationError('Ngày kết thúc voucher không hợp lệ');
+    if (startDate && endDate && startDate > endDate) {
+      throw new ValidationError('Ngày kết thúc voucher phải sau hoặc bằng ngày bắt đầu');
+    }
     const isActive = data.active !== undefined ? Boolean(data.active) : (data.isActive !== undefined ? Boolean(data.isActive) : true);
 
     const record = await this.prisma.vouchers.create({
@@ -659,22 +775,45 @@ export class PrismaCatalogRepository {
     }
     if (data.name !== undefined) updateData.name = String(data.name).trim();
     if (data.discountType !== undefined) updateData.discount_type = data.discountType === 'fixed' ? 'fixed' : 'percent';
+    const effectiveType = updateData.discount_type || existing.discount_type;
     if (data.discountValue !== undefined || data.discountPercent !== undefined) {
-      updateData.discount_value = Number(data.discountValue ?? data.discountPercent) || 0;
+      const dv = Math.round(Number(data.discountValue ?? data.discountPercent));
+      if (!Number.isSafeInteger(dv) || dv <= 0) throw new ValidationError('Giá trị giảm giá phải lớn hơn 0');
+      if (effectiveType === 'percent' && dv > 100) throw new ValidationError('Mức giảm theo phần trăm không được vượt quá 100%');
+      updateData.discount_value = dv;
+    } else if (updateData.discount_type === 'percent' && Number(existing.discount_value) > 100) {
+      throw new ValidationError('Mức giảm theo phần trăm không được vượt quá 100%');
     }
-    if (data.minOrder !== undefined) updateData.min_order = Number(data.minOrder) || 0;
-    if (data.maxDiscount !== undefined) updateData.max_discount = data.maxDiscount ? Number(data.maxDiscount) : null;
-    if (data.scope !== undefined) updateData.scope = data.scope;
+    if (data.minOrder !== undefined) {
+      const minOrd = Math.round(Number(data.minOrder));
+      if (!Number.isSafeInteger(minOrd) || minOrd < 0) throw new ValidationError('Đơn tối thiểu không được là số âm');
+      updateData.min_order = minOrd;
+    }
+    if (data.maxDiscount !== undefined) {
+      const md = (data.maxDiscount === null || data.maxDiscount === '') ? null : Math.round(Number(data.maxDiscount));
+      if (md !== null && (!Number.isSafeInteger(md) || md <= 0)) throw new ValidationError('Giảm tối đa phải lớn hơn 0');
+      updateData.max_discount = md;
+    }
+    if (data.scope !== undefined) updateData.scope = ['all', 'category', 'product'].includes(data.scope) ? data.scope : 'all';
     if (data.targetCategoryIds !== undefined) {
       updateData.target_category_ids = Array.isArray(data.targetCategoryIds) ? JSON.stringify(data.targetCategoryIds) : null;
     }
     if (data.targetProductIds !== undefined) {
       updateData.target_product_ids = Array.isArray(data.targetProductIds) ? JSON.stringify(data.targetProductIds) : null;
     }
-    if (data.usageLimit !== undefined) updateData.usage_limit = Number(data.usageLimit) || 100;
-    if (data.usedCount !== undefined) updateData.used_count = Number(data.usedCount) || 0;
+    if (data.usageLimit !== undefined) {
+      const ul = Math.round(Number(data.usageLimit));
+      if (!Number.isSafeInteger(ul) || ul < 1) throw new ValidationError('Giới hạn lượt dùng phải từ 1 trở lên');
+      updateData.usage_limit = ul;
+    }
+    if (data.usedCount !== undefined) updateData.used_count = Math.max(0, Math.round(Number(data.usedCount) || 0));
     if (data.startDate !== undefined) updateData.start_date = data.startDate ? new Date(data.startDate) : null;
     if (data.endDate !== undefined) updateData.end_date = data.endDate ? new Date(data.endDate) : null;
+    const effStart = updateData.start_date !== undefined ? updateData.start_date : existing.start_date;
+    const effEnd = updateData.end_date !== undefined ? updateData.end_date : existing.end_date;
+    if (effStart && effEnd && effStart > effEnd) {
+      throw new ValidationError('Ngày kết thúc voucher phải sau hoặc bằng ngày bắt đầu');
+    }
     if (data.active !== undefined || data.isActive !== undefined) {
       updateData.is_active = data.active !== undefined ? Boolean(data.active) : Boolean(data.isActive);
     }

@@ -131,7 +131,7 @@ export class PrismaReviewRepository {
   /**
    * Lay danh sach danh gia theo san pham hoac toan bo he thong
    */
-  async findReviews({ productId = null, includeHidden = false, currentUserId = null } = {}) {
+  async findReviews({ productId = null, includeHidden = false, currentUserId = null, limit = null } = {}) {
     const where = {};
     if (productId) {
       where.OR = [{ product_id: productId }];
@@ -170,9 +170,13 @@ export class PrismaReviewRepository {
       };
     }
 
+    const parsedLimit = Number(limit);
+    const take = Number.isSafeInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 500) : 500;
+
     const reviews = await this.prisma.reviews.findMany({
       where,
       orderBy: { created_at: 'desc' },
+      take,
       include
     });
 

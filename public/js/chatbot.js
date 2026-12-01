@@ -200,21 +200,24 @@ ${productsSummary}
 DANH SÁCH MÃ GIẢM GIÁ VOUCHER:
 ${promotionsSummary}
 
-CHÍNH SÁCH VẬN CHUYỂN & DỊCH VỤ CỬA HÀNG:
-- VẬN CHUYỂN & FREESHIP:
-  + MIỄN PHÍ VẬN CHUYỂN (FreeShip) toàn quốc cho mọi đơn hàng từ 350.000₫ trở lên.
-  + Đơn hàng dưới 350.000₫: Phí ship đồng giá chỉ 25.000₫ - 30.000₫ tùy khu vực.
-  + Giao hàng hỏa tốc trong 2 giờ tại khu vực nội thành cho khách hàng cần hoa gấp.
-  + Được mở hộp ĐỒNG KIỂM (kiểm tra hoa thực tế) trước khi thanh toán tiền mặt (COD).
+CHÍNH SÁCH VẬN CHUYỂN & DỊCH VỤ CỬA HÀNG (ĐỒNG BỘ BACKEND):
+- PHẠM VI & PHÍ GIAO HÀNG (TP.HCM):
+  + Hiện tiệm chỉ giao hoa tại các phường thuộc TP. Hồ Chí Minh có trong danh sách đặt hàng.
+  + Phường Tân Phú (gần xưởng): Miễn phí giao hàng (0₫).
+  + 4 phường lân cận (Tân Sơn Nhì, Phú Thọ Hòa, Phú Thạnh, Tây Thạnh): 35.000₫.
+  + Các phường TP.HCM còn lại trong danh sách phục vụ: 50.000₫.
+  + Giao hỏa tốc trong 2 giờ (áp dụng cho đơn đặt từ 08:00 đến trước 18:00 trong ngày). Nhận đặt lịch trước tối đa 7 ngày.
+- PHƯƠNG THỨC THANH TOÁN:
+  + Hỗ trợ chuyển khoản VietQR SePay (thanh toán đủ 100%, hoặc trả trước 50% tổng cuối + phần còn lại thu tiền mặt khi giao). Không nhận COD 0₫ cọc.
 - CHẤT LIỆU HOA:
   + 100% làm thủ công bằng sợi kẽm nhung (Chenille) cao cấp loại 1 mềm mịn, cánh hoa uốn tay tỉ mỉ sống động.
-  + Độ bền vĩnh cửu theo năm tháng, không bao giờ phai tàn hay úa héo, không độc hại, an toàn tuyệt đối.
+  + Độ bền vĩnh cửu theo năm tháng, không bao giờ phai tàn hay úa héo, an toàn.
 - BẢO HÀNH & ĐỔI TRẢ:
-  + Bảo hành 1 đổi 1 miễn phí trong 7 ngày nếu hoa bị móp méo, hư hỏng trong quá trình vận chuyển.
+  + Bảo hành đổi mới/sửa lại trong vòng 24 giờ nếu hoa bị móp méo, hư hỏng trong quá trình vận chuyển (khách gửi ảnh qua Hotline/Zalo khi nhận).
 - QUÀ TẶNG KÈM:
-  + Tặng kèm miễn phí thiệp chúc mừng viết tay theo yêu cầu và túi quà thắt nơ ruy băng sang trọng.
+  + Tặng kèm miễn phí thiệp chúc mừng viết tay theo yêu cầu.
 - ĐỊA CHỈ SHOWROOM:
-  + 14 Trịnh Đình Thảo, Phường Hòa Thạnh, Quận Tân Phú, TP. Hồ Chí Minh. Nhận giao hàng tận nơi trên toàn quốc.
+  + 14 Trịnh Đình Thảo, Phường Hòa Thạnh, Quận Tân Phú, TP. Hồ Chí Minh (Mở cửa 08:00 - 21:00).
 - KÊNH LIÊN HỆ & CSKH:
   + Hotline: 0374 905 296
   + Chat Zalo gửi bill & hoa mẫu: zalo.me/0374905296
@@ -247,15 +250,17 @@ function smartLocalRAG(query) {
     };
   }
 
-  // 2. CÂU HỎI CỐ ĐỊNH: Vận chuyển, Giao hàng & FreeShip
-  if (q.includes('ship') || q.includes('vận chuyển') || q.includes('giao hàng') || q.includes('freeship') || q.includes('miễn phí ship') || q.includes('giao hoa')) {
+  // 2. CÂU HỎI CỐ ĐỊNH: Vận chuyển, Giao hàng & Thanh toán
+  if (q.includes('ship') || q.includes('vận chuyển') || q.includes('giao hàng') || q.includes('freeship') || q.includes('miễn phí ship') || q.includes('giao hoa') || q.includes('thanh toán') || q.includes('cod')) {
     return {
-      text: `Dạ có ạ! Shop Hoa bên em có chính sách vận chuyển cực kỳ ưu đãi cho mình luôn nè: 🚚🌸<br><br>
-        🌸 <b>Miễn phí vận chuyển (FreeShip)</b>: Tự động miễn phí cho mọi đơn hàng từ <b>350.000₫</b> trở lên!<br>
-        🌸 <b>Đơn dưới 350.000₫</b>: Phí ship đồng giá siêu hạt dẻ chỉ <b>25.000₫ - 30.000₫</b> toàn quốc.<br>
-        ⚡ <b>Giao hỏa tốc 2 giờ</b>: Hỗ trợ giao nhanh nội thành nếu mình cần hoa gấp trong ngày.<br>
-        🔍 <b>Đồng kiểm khi nhận</b>: Mình được kiểm tra hoa tận mắt, ưng ý mới thanh toán tiền (COD) ạ.<br><br>
-        Hôm nay mình đang muốn tìm mẫu hoa cho dịp nào chưa, để Em Ly gợi ý cho mình mẫu ưng ý nhất nha! 😊`,
+      text: `Dạ thông tin giao hàng &amp; thanh toán chuẩn tại Tiệm Hoa Kẽm Nhung như sau ạ: 🚚🌸<br><br>
+        🌸 <b>Phạm vi giao hàng:</b> Giao trực tiếp các phường thuộc <b>TP. Hồ Chí Minh</b> (đặt lịch hẹn trước tối đa 7 ngày).<br>
+        • <b>Phường Tân Phú:</b> <b>Miễn phí (0₫)</b>.<br>
+        • <b>Tân Sơn Nhì, Phú Thọ Hòa, Phú Thạnh, Tây Thạnh:</b> <b>35.000₫</b>.<br>
+        • <b>Các phường TP.HCM còn lại trong danh sách phục vụ:</b> <b>50.000₫</b>.<br>
+        ⚡ <b>Hỏa tốc trong 2 giờ:</b> Nhận đơn trong khung <b>08:00 – 18:00</b> hằng ngày (đơn sau 21:00 hẹn từ hôm sau).<br>
+        💳 <b>Thanh toán SePay VietQR:</b> Chuyển khoản đủ 100% hoặc <b>trả trước 50%</b> qua VietQR, phần còn lại thanh toán khi nhận hoa (không hỗ trợ COD 0₫ cọc).<br><br>
+        Bạn xem thêm chi tiết tại <a href="./policies.html#shipping" style="color:var(--color-primary,#108474);font-weight:700;">Chính sách giao hàng</a> hoặc để Em Ly gợi ý mẫu hoa nhé!`,
       recommendIds: []
     };
   }
@@ -275,9 +280,9 @@ function smartLocalRAG(query) {
   if (q.includes('bảo hành') || q.includes('đổi trả') || q.includes('móp') || q.includes('hư') || q.includes('lỗi')) {
     return {
       text: `Dạ bạn hoàn toàn an tâm khi đặt hoa tại shop nhé ạ! 🛡️🌸<br><br>
-        • <b>Đổi trả 1-1 miễn phí trong 7 ngày:</b> Nếu hoa có bất kỳ lỗi nào do vận chuyển hoặc không đúng mẫu yêu cầu.<br>
-        • <b>Đồng kiểm khi nhận:</b> Khách hàng được mở hộp kiểm tra kỹ càng trước khi thanh toán.<br>
-        • <b>Quà tặng kèm:</b> Mỗi bó hoa đều tặng kèm thiệp chúc mừng viết tay và túi đựng quà thắt nơ sang trọng.`,
+        • <b>Đổi trả trong 24 giờ:</b> Nếu hoa bị móp méo, gãy cánh do vận chuyển hoặc giao sai mẫu, bạn chỉ cần chụp ảnh gửi Zalo/Hotline 0374 905 296 trong 24h nhận hàng để tiệm đổi mới/bù đắp ngay.<br>
+        • <b>Hoàn tiền minh bạch:</b> Mọi trường hợp hủy đơn đủ điều kiện hoặc đền bù đều có phiếu đối soát rõ ràng.<br>
+        • <b>Quà tặng kèm:</b> Miễn phí thiệp chúc mừng viết tay theo yêu cầu.`,
       recommendIds: []
     };
   }
@@ -286,7 +291,7 @@ function smartLocalRAG(query) {
   if (q.includes('địa chỉ') || q.includes('ở đâu') || q.includes('showroom') || q.includes('cửa hàng ở') || q.includes('shop ở')) {
     return {
       text: `Dạ Showroom và xưởng hoa chính thức của shop tại: <b>14 Trịnh Đình Thảo, Phường Hòa Thạnh, Quận Tân Phú, TP. Hồ Chí Minh</b> ạ! 🏡💐<br><br>
-        Bên cạnh đó, shop nhận đặt online và giao hoa hỏa tốc 2 giờ nội thành cũng như giao hàng tận nơi toàn quốc (FreeShip đơn từ 350k). Bạn có thể đặt trực tiếp ngay trên website nhé!`,
+        Giờ mở cửa: <b>08:00 – 21:00</b> hằng ngày. Tiệm giao trực tiếp các phường nội thành TP.HCM (Miễn phí P. Tân Phú, 35.000₫ lân cận, 50.000₫ các phường phục vụ khác). Bạn có thể đặt trực tiếp ngay trên website nhé!`,
       recommendIds: []
     };
   }
@@ -386,28 +391,41 @@ function smartLocalRAG(query) {
 /**
  * Tạo HTML thẻ sản phẩm mini tương tác từ Product Object
  */
+function safeChatMediaUrl(value, fallback = './images/300.webp') {
+  const candidate = String(value || '').trim();
+  if (/^(?:\/|\.\/)(?!\/)/.test(candidate)) return escapeHTML(candidate);
+  try {
+    const parsed = new URL(candidate, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return escapeHTML(candidate);
+  } catch { }
+  return fallback;
+}
+
 function createMiniCardHtml(product) {
   if (!product) return '';
   const orig = product.originalPrice || product.price;
   const isSale = orig > product.price;
   const pct = isSale ? Math.round(((orig - product.price) / orig) * 100) : 0;
   const badgeHtml = (isSale && pct >= 5) ? `<span class="chat-mini-badge">-${pct}%</span>` : '';
+  const safeId = escapeHTML(product.id);
+  const safeName = escapeHTML(product.name || '');
+  const safeImg = safeChatMediaUrl(product.image || product.image_url, './images/300.webp');
 
   return `
-    <div class="chat-mini-card" data-id="${product.id}">
+    <div class="chat-mini-card" data-id="${safeId}">
       <div class="chat-mini-thumb">
         ${badgeHtml}
-        <img src="${product.image}" alt="${product.name}" loading="lazy">
+        <img src="${safeImg}" alt="${safeName}" loading="lazy">
       </div>
       <div class="chat-mini-info">
-        <div class="chat-mini-title" title="${product.name}">${product.name}</div>
+        <div class="chat-mini-title" title="${safeName}">${safeName}</div>
         <div class="chat-mini-prices">
           <span class="chat-mini-price">${formatPrice(product.price)}</span>
           ${isSale ? `<span class="chat-mini-was-price">${formatPrice(orig)}</span>` : ''}
         </div>
         <div class="chat-mini-actions">
-          <a href="./detail.html?id=${product.id}" class="chat-mini-btn-view">Xem chi tiết →</a>
-          <button type="button" class="chat-mini-btn-buy" data-id="${product.id}" title="Thêm nhanh vào giỏ hàng">+ Giỏ Hàng</button>
+          <a href="./detail.html?id=${encodeURIComponent(product.id)}" class="chat-mini-btn-view">Xem chi tiết →</a>
+          <button type="button" class="chat-mini-btn-buy" data-id="${safeId}" title="Thêm nhanh vào giỏ hàng">+ Giỏ Hàng</button>
         </div>
       </div>
     </div>
@@ -498,7 +516,7 @@ function appendMessage(sender, content, recommendIds = [], isAnimated = false) {
 
     const bubbleEl = msgEl.querySelector('.chat-msg-bubble');
     const formattedHtml = formatMarkdown(content);
-    
+
     if (isAnimated) {
       // Hiệu ứng Typewriter mượt mà
       bubbleEl.innerHTML = formattedHtml;
@@ -517,7 +535,7 @@ function appendMessage(sender, content, recommendIds = [], isAnimated = false) {
 function saveChatHistory() {
   try {
     sessionStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(chatHistory));
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function loadChatHistory() {
@@ -534,7 +552,7 @@ function loadChatHistory() {
         });
       }
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 async function handleSendMessage(userText) {
