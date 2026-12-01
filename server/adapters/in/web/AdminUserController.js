@@ -4,6 +4,7 @@
  */
 
 import { ConflictError, ValidationError } from '../../../domain/errors/DomainErrors.js';
+import { normalizeVnPhone } from '../../../domain/utils/phone.js';
 
 export class AdminUserController {
   constructor(prismaClient, passwordHasher) {
@@ -14,8 +15,15 @@ export class AdminUserController {
   // GET /api/admin/users
   getUsers = async (req, res) => {
     try {
+      const parsedLimit = Number(req.query?.limit);
+      const take = Number.isSafeInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 500) : 500;
+      const parsedPage = Number(req.query?.page);
+      const skip = Number.isSafeInteger(parsedPage) && parsedPage > 1 ? (parsedPage - 1) * take : 0;
+
       const users = await this.prisma.users.findMany({
         orderBy: { created_at: 'desc' },
+        skip,
+        take,
         select: {
           id: true,
           email: true,
@@ -60,11 +68,18 @@ export class AdminUserController {
       if (!name || !email || !password) {
         return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Vui lòng điền đầy đủ họ tên, email và mật khẩu.' } });
       }
+      const cleanEmail = String(email).trim().toLowerCase();
+      if (cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Địa chỉ email không hợp lệ.' } });
+      }
+      const cleanPhone = phone ? normalizeVnPhone(phone) : null;
+      if (phone && !/^0\d{8,10}$/.test(cleanPhone)) {
+        return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Số điện thoại không hợp lệ (9–11 số).' } });
+      }
       if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
         return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Mật khẩu phải có ít nhất 8 ký tự và không vượt quá 72 bytes.' } });
       }
 
-      const cleanEmail = email.trim().toLowerCase();
       const existing = await this.prisma.users.findUnique({ where: { email: cleanEmail } });
       if (existing) {
         return res.status(409).json({ error: { code: 'CONFLICT', message: 'Dia chi email nay da ton tai trong he thong' } });
@@ -78,8 +93,8 @@ export class AdminUserController {
           id: userId,
           email: cleanEmail,
           password_hash: passwordHash,
-          name: name.trim(),
-          phone: phone ? phone.trim() : null,
+          name: String(name).trim().slice(0, 100),
+          phone: cleanPhone,
           role,
           is_active: true
         }
@@ -188,14 +203,53 @@ export class AdminUserController {
     try {
       const { id } = req.params;
       if (req.user?.id === id) {
-        return res.status(400).json({ error: { code: 'SELF_DELETE_FORBIDDEN', message: 'Ban khong the tu xoa tai khoan cua chinh minh' } });
+        return res.status(400).json({ error: { code: 'SELF_DELETE_FORBIDDEN', message: 'Bạn không thể tự xóa tài khoản của chính mình.' } });
       }
 
-      await this.prisma.users.delete({ where: { id } });
-      return res.status(200).json({ success: true, message: 'Xoa nguoi dung thanh cong' });
+      const result = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.users.findUnique({
+          where: { id },
+          select: { id: true, role: true, is_active: true }
+        });
+        if (!existing) return { error: 'NOT_FOUND' };
+
+        if (existing.role === 'admin' && existing.is_active) {
+          const activeAdminCount = await tx.users.count({ where: { role: 'admin', is_active: true } });
+          if (activeAdminCount <= 1) return { error: 'LAST_ACTIVE_ADMIN' };
+        }
+
+        const [orderCount, reviewCount, quoteCount] = await Promise.all([
+          tx.orders.count({ where: { user_id: id } }),
+          tx.reviews.count({ where: { user_id: id } }),
+          tx.delivery_quote_requests.count({ where: { user_id: id } })
+        ]);
+        if (orderCount > 0 || reviewCount > 0 || quoteCount > 0) {
+          return { error: 'HAS_HISTORY', orderCount, reviewCount };
+        }
+
+        await tx.users.delete({ where: { id } });
+        return { deleted: true };
+      }, { isolationLevel: 'Serializable' });
+
+      if (result.error === 'NOT_FOUND') {
+        return res.status(404).json({ error: { code: 'USER_NOT_FOUND', message: 'Không tìm thấy tài khoản.' } });
+      }
+      if (result.error === 'LAST_ACTIVE_ADMIN') {
+        return res.status(409).json({ error: { code: 'LAST_ACTIVE_ADMIN', message: 'Không thể xóa Quản trị viên cuối cùng đang hoạt động.' } });
+      }
+      if (result.error === 'HAS_HISTORY') {
+        return res.status(409).json({
+          error: {
+            code: 'USER_HAS_HISTORY',
+            message: 'Tài khoản này đã phát sinh đơn hàng hoặc đánh giá nên không thể xóa vĩnh viễn. Vui lòng dùng nút Khóa tài khoản để thu hồi truy cập.'
+          }
+        });
+      }
+
+      return res.status(200).json({ success: true, message: 'Xóa tài khoản thành công' });
     } catch (err) {
       console.error('Loi deleteUser:', err);
-      return res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Loi xoa nguoi dung' } });
+      return res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Lỗi xóa người dùng' } });
     }
   };
 }

@@ -88,11 +88,25 @@ export class OrderService {
   /**
    * @param {import('../ports/out/OrderRepositoryPort.js').OrderRepositoryPort} orderRepository
    */
-  constructor(orderRepository, deliveryService = new DeliveryService(), deliveryQuoteTtlHours = 24, notificationRepository = null) {
+  constructor(
+    orderRepository,
+    deliveryService = new DeliveryService(),
+    deliveryQuoteTtlHours = 24,
+    notificationRepository = null,
+    emailSender = null,
+    scheduleRules = {}
+  ) {
     this.orderRepo = orderRepository;
     this.deliveryService = deliveryService;
     this.deliveryQuoteTtlHours = Math.max(1, Number(deliveryQuoteTtlHours) || 24);
     this.notifRepo = notificationRepository;
+    this.emailSender = emailSender;
+    this.scheduleRules = {
+      openHour: Number(scheduleRules.openHour ?? 8),
+      closeHour: Number(scheduleRules.closeHour ?? 21),
+      expressCutoffHour: Number(scheduleRules.expressCutoffHour ?? 18),
+      maxOrdersPerSlot: Math.max(0, Number(scheduleRules.maxOrdersPerSlot ?? 20))
+    };
   }
 
   /** Tạo báo giá giao hàng; endpoint xem phí và tạo đơn cùng gọi một nguồn quy tắc. */
@@ -220,8 +234,10 @@ export class OrderService {
       const acceptedSlot = String(deliverySlot || '').trim().slice(0, 100) || null;
       const allowedSlots = ['Sáng (08:00 - 12:00)', 'Chiều (13:00 - 17:00)', 'Tối (18:00 - 21:00)', 'Hỏa tốc trong 2h'];
       if (!allowedSlots.includes(acceptedSlot)) throw new ValidationError('Chọn khung giao shop đã kiểm tra trước khi gửi báo giá');
-      return this.orderRepo.quoteDeliveryRequest({ requestId, shippingFee: fee, shopNote: String(shopNote || '').trim(), reviewerId: user.id,
-        deliveryDate: acceptedDate, deliverySlot: acceptedSlot, ttlHours: this.deliveryQuoteTtlHours });
+      return this.orderRepo.quoteDeliveryRequest({
+        requestId, shippingFee: fee, shopNote: String(shopNote || '').trim(), reviewerId: user.id,
+        deliveryDate: acceptedDate, deliverySlot: acceptedSlot, ttlHours: this.deliveryQuoteTtlHours
+      });
     }
     if (normalizedAction === 'reviewing') return this.orderRepo.markDeliveryQuoteReviewing({ requestId, reviewerId: user.id });
     if (normalizedAction === 'declined') return this.orderRepo.declineDeliveryQuoteRequest({ requestId, reviewerId: user.id, shopNote: String(shopNote || '').trim() });
@@ -332,8 +348,10 @@ export class OrderService {
   async reviewCancellationRequest({ requestId, approved, deductibleAmount, costBreakdown, evidenceNote, user }) {
     if (!user || !['admin', 'staff'].includes(user.role)) throw new ForbiddenError('Chỉ nhân viên được xử lý yêu cầu hủy');
     if (!Array.isArray(costBreakdown)) throw new ValidationError('Danh sách chi phí phát sinh không hợp lệ');
-    return this.orderRepo.reviewCancellationRequest({ requestId, approved: Boolean(approved), reviewerId: user.id,
-      deductibleAmount, costBreakdown, evidenceNote });
+    return this.orderRepo.reviewCancellationRequest({
+      requestId, approved: Boolean(approved), reviewerId: user.id,
+      deductibleAmount, costBreakdown, evidenceNote
+    });
   }
 
   async recordDeliveryAttempt({ orderId, action, reason, contactLog, user }) {
@@ -514,7 +532,7 @@ export class OrderService {
     };
   }
 
-  validateDeliveryDate(deliveryDate) {
+  validateDeliveryDate(deliveryDate, deliverySlot = '') {
     if (!deliveryDate) {
       throw new ValidationError('Vui lòng chọn ngày hẹn giao hoa (trong vòng 7 ngày tới)');
     }
@@ -526,10 +544,12 @@ export class OrderService {
     if (!Number.isFinite(dateObj.getTime()) || dateObj.toISOString().slice(0, 10) !== deliveryDateStr) {
       throw new ValidationError('Ngày hẹn giao hoa không tồn tại trên lịch');
     }
+    const now = new Date();
     const todayParts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date());
+      timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
+    }).formatToParts(now);
     const todayByVietnam = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+    const vnHour = Number(todayParts.find(part => part.type === 'hour')?.value ?? 0);
     const todayOrdinal = Date.parse(`${todayByVietnam}T00:00:00.000Z`);
     const targetOrdinal = Date.parse(`${deliveryDateStr}T00:00:00.000Z`);
     const targetDayOffset = (targetOrdinal - todayOrdinal) / (24 * 60 * 60 * 1000);
@@ -539,20 +559,27 @@ export class OrderService {
     if (targetDayOffset > 7) {
       throw new ValidationError('Tiệm chỉ nhận đặt hoa hẹn trước tối đa trong vòng 7 ngày (1 tuần) để đảm bảo hoa mới và đẹp nhất');
     }
+    if (targetDayOffset === 0 && process.env.NODE_ENV !== 'test') {
+      if (vnHour >= this.scheduleRules.closeHour) {
+        throw new ValidationError(`Tiệm ngừng nhận đơn giao trong ngày sau ${this.scheduleRules.closeHour}:00. Vui lòng chọn ngày giao từ ngày mai.`);
+      }
+      if (String(deliverySlot).includes('Hỏa tốc') && (vnHour < this.scheduleRules.openHour || vnHour >= this.scheduleRules.expressCutoffHour)) {
+        throw new ValidationError(`Giao hỏa tốc trong 2h chỉ nhận từ ${this.scheduleRules.openHour}:00 đến trước ${this.scheduleRules.expressCutoffHour}:00 trong ngày.`);
+      }
+    }
     return deliveryDateStr;
   }
 
-  /**
-   * Tao don hang moi: Tinh toan nghiep vu tai Service va ghi vao CSDL qua Port
-   * @param {Object} params
-   * @param {Object} params.orderData
-   * @param {string|null} params.userId
-   * @returns {Promise<Object>}
-   */
   async createOrder({ orderData, userId, deliveryQuoteRequestId = null }) {
-    // 0. Kiem tra ngay hen giao hoa (Delivery Date validation)
+    // 0. Kiem tra ngay hen giao hoa & suc chua khung gio (Delivery Date & Capacity validation)
     if (orderData?.deliveryDate) {
-      this.validateDeliveryDate(orderData.deliveryDate);
+      this.validateDeliveryDate(orderData.deliveryDate, orderData.deliverySlot || '');
+      if (this.scheduleRules.maxOrdersPerSlot > 0 && typeof this.orderRepo.countActiveOrdersInSlot === 'function') {
+        const slotCount = await this.orderRepo.countActiveOrdersInSlot(orderData.deliveryDate, orderData.deliverySlot || null);
+        if (slotCount >= this.scheduleRules.maxOrdersPerSlot) {
+          throw new ValidationError('Khung giờ giao trong ngày bạn chọn đã kín lịch. Vui lòng chọn khung giờ hoặc ngày khác.');
+        }
+      }
     }
 
     // 1. Tinh gia, phu kien, voucher o tang Application
@@ -585,6 +612,11 @@ export class OrderService {
       }).catch(err => console.error('[OrderService] Lỗi tạo thông báo đơn mới:', err.message));
     }
 
+    const recipientEmail = createdOrder.customerEmail || createdOrder.email || orderData?.email;
+    if (recipientEmail && this.emailSender?.sendOrderConfirmationEmail) {
+      this.emailSender.sendOrderConfirmationEmail({ email: recipientEmail, order: createdOrder }).catch(() => { });
+    }
+
     return createdOrder;
   }
 
@@ -598,7 +630,7 @@ export class OrderService {
    */
   async updateDraftOrder({ orderId, orderData, userId }) {
     if (orderData?.deliveryDate) {
-      this.validateDeliveryDate(orderData.deliveryDate);
+      this.validateDeliveryDate(orderData.deliveryDate, orderData.deliverySlot || '');
     }
     const pricing = await this.calculateOrderPricing(orderData);
 
@@ -622,8 +654,15 @@ export class OrderService {
   /**
    * Lay danh sach don hang
    */
-  async getOrders({ userId, role }) {
-    return this.orderRepo.findOrders({ userId, role });
+  async getOrders({ userId, role, page = null, limit = null, status = null }) {
+    return this.orderRepo.findOrders({ userId, role, page, limit, status });
+  }
+
+  async getAdminOrderPulse() {
+    if (typeof this.orderRepo.getAdminOrderPulse !== 'function') {
+      return { totalCount: 0, pendingCount: 0, activeCount: 0, unpaidSepayCount: 0, pendingQuotesCount: 0, signature: '0' };
+    }
+    return this.orderRepo.getAdminOrderPulse();
   }
 
   /**
@@ -696,6 +735,11 @@ export class OrderService {
             message: info.msg
           }).catch(err => console.error('[OrderService] Lỗi tạo thông báo trạng thái:', err.message));
         }
+      }
+      const orderEntity = updatedOrder?.order || updatedOrder;
+      const recipientEmail = orderEntity?.customerEmail || orderEntity?.email;
+      if (recipientEmail && this.emailSender?.sendOrderStatusEmail) {
+        this.emailSender.sendOrderStatusEmail({ email: recipientEmail, order: orderEntity, status }).catch(() => { });
       }
       return updatedOrder;
     } else if (status === 'cancelled') {

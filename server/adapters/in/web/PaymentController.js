@@ -34,18 +34,42 @@ export class PaymentController {
   // GET /api/sepay/config
   getConfig = (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const liveEnabled = this.liveEnabled || String(process.env.SEPAY_LIVE_ENABLED || '').toLowerCase() === 'true';
 
-    // Luôn ưu tiên biến môi trường; nếu thiếu tự động fallback về tài khoản Sacombank chính thức của tiệm hoa
-    const bankCode = process.env.SEPAY_BANK_CODE || 'Sacombank';
-    const accountNumber = process.env.SEPAY_ACCOUNT_NUMBER || '70207003455';
-    const accountHolder = process.env.SEPAY_ACCOUNT_HOLDER || 'NGUYEN DUY BAO';
+    if (process.env.NODE_ENV === 'production' && !liveEnabled) {
+      return res.status(503).json({
+        error: { code: 'PAYMENT_UNAVAILABLE', message: 'Cổng thanh toán SePay Live chưa được bật trên môi trường production.' }
+      });
+    }
+
+    if (!liveEnabled && process.env.NODE_ENV !== 'production') {
+      return res.status(200).json({
+        bankCode: 'LOCAL-MOCK',
+        accountNumber: 'KHÔNG ÁP DỤNG',
+        accountHolder: 'CHỈ MÔ PHỎNG TRÊN LOCAL',
+        simulationOnly: true,
+        simulationEnabled: true
+      });
+    }
+
+    const bankCode = String(process.env.SEPAY_BANK_CODE || '').trim();
+    const accountNumber = String(process.env.SEPAY_ACCOUNT_NUMBER || '').trim();
+    const accountHolder = String(process.env.SEPAY_ACCOUNT_HOLDER || '').trim();
+    if (!bankCode || !accountNumber || !accountHolder) {
+      return res.status(503).json({
+        error: {
+          code: 'PAYMENT_UNAVAILABLE',
+          message: 'Thông tin tài khoản ngân hàng chưa được cấu hình đầy đủ trên máy chủ.'
+        }
+      });
+    }
 
     return res.status(200).json({
       bankCode,
       accountNumber,
       accountHolder,
       simulationOnly: false,
-      simulationEnabled: process.env.NODE_ENV !== 'production'
+      simulationEnabled: false
     });
   };
 
@@ -91,11 +115,12 @@ export class PaymentController {
     }
   };
 
-  // POST /api/sepay/simulate-payment/:orderId — chỉ cho local/dev.
+  // POST /api/sepay/simulate-payment/:orderId — chỉ cho local/dev khi chưa bật live.
   simulatePayment = async (req, res) => {
-    if (process.env.NODE_ENV === 'production') {
+    const liveEnabled = this.liveEnabled || String(process.env.SEPAY_LIVE_ENABLED || '').toLowerCase() === 'true';
+    if (process.env.NODE_ENV === 'production' || liveEnabled) {
       return res.status(403).json({
-        error: { code: 'FORBIDDEN', message: 'Mô phỏng thanh toán bị tắt trong production.' }
+        error: { code: 'FORBIDDEN', message: 'Mô phỏng thanh toán bị tắt khi chạy production hoặc SePay Live.' }
       });
     }
     try {
@@ -115,7 +140,18 @@ export class PaymentController {
   // POST /api/sepay/webhook
   webhook = async (req, res) => {
     try {
-      const webhookKey = this.webhookApiKey || process.env.SEPAY_WEBHOOK_API_KEY || 'sepay_webhook_secret_key_2026';
+      const liveEnabled = this.liveEnabled || String(process.env.SEPAY_LIVE_ENABLED || '').toLowerCase() === 'true';
+      if (!liveEnabled && process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test') {
+        return res.status(403).json({
+          success: false,
+          error: 'Webhook ngân hàng chỉ hoạt động khi bật SEPAY_LIVE_ENABLED=true hoặc môi trường test.'
+        });
+      }
+
+      const webhookKey = String(this.webhookApiKey || process.env.SEPAY_WEBHOOK_API_KEY || '').trim();
+      if (!webhookKey) {
+        return res.status(503).json({ success: false, error: 'Webhook thanh toán chưa được cấu hình khóa xác thực.' });
+      }
       const authorization = req.get('authorization') || '';
       const suppliedKey = authorization.replace(/^Apikey\s+/i, '');
       if (!/^Apikey\s+/i.test(authorization) || !safeSecretEquals(suppliedKey, webhookKey)) {

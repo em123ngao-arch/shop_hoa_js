@@ -129,10 +129,12 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       where: {
         AND: [
           { OR: [{ delivery_latitude: { not: null } }, { delivery_longitude: { not: null } }] },
-          { OR: [
-            { status: 'completed', completed_at: { lte: cutoff } },
-            { status: 'cancelled', cancelled_at: { lte: cutoff } }
-          ] }
+          {
+            OR: [
+              { status: 'completed', completed_at: { lte: cutoff } },
+              { status: 'cancelled', cancelled_at: { lte: cutoff } }
+            ]
+          }
         ]
       },
       data: { delivery_latitude: null, delivery_longitude: null }
@@ -372,11 +374,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       const paymentIntent = writeFields.payment_plan === 'legacy_cod'
         ? null
         : await this._createPaymentIntent(
-            tx,
-            createdOrder.id,
-            writeFields.payment_plan,
-            writeFields.total_amount
-          );
+          tx,
+          createdOrder.id,
+          writeFields.payment_plan,
+          writeFields.total_amount
+        );
 
       await this._insertOrderItemsAndAddons(tx, createdOrder.id, verifiedItems);
 
@@ -475,11 +477,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       const paymentIntent = writeFields.payment_plan === 'legacy_cod'
         ? null
         : await this._createPaymentIntent(
-            tx,
-            existingOrder.id,
-            writeFields.payment_plan,
-            writeFields.total_amount
-          );
+          tx,
+          existingOrder.id,
+          writeFields.payment_plan,
+          writeFields.total_amount
+        );
 
       const effectiveUserId = existingOrder.user_id || userId;
       if (effectiveUserId) {
@@ -499,16 +501,26 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
   /**
    * Lay danh sach don hang (co phan quyen admin/staff hoac customer)
    */
-  async findOrders({ userId = null, role = 'customer' } = {}) {
+  async findOrders({ userId = null, role = 'customer', page = null, limit = null, status = null } = {}) {
     const where = {};
     if (role !== 'admin' && role !== 'staff') {
       if (!userId) return [];
       where.user_id = userId;
     }
+    if (status && ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'].includes(String(status))) {
+      where.status = String(status);
+    }
+
+    const parsedLimit = Number(limit);
+    const take = Number.isSafeInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 500) : 500;
+    const parsedPage = Number(page);
+    const skip = Number.isSafeInteger(parsedPage) && parsedPage > 1 ? (parsedPage - 1) * take : 0;
 
     const rawOrders = await this.prisma.orders.findMany({
       where,
       orderBy: { created_at: 'desc' },
+      skip,
+      take,
       include: {
         order_items: {
           include: {
@@ -550,6 +562,57 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       })),
       addonsText: (i.order_item_addons || []).map(a => a.addon_name).join(', ')
     }))));
+  }
+
+  /** Tóm tắt nhanh trạng thái đơn hàng phục vụ Admin polling nhẹ không kéo toàn bảng. */
+  async getAdminOrderPulse() {
+    const [totalCount, pendingCount, activeCount, unpaidSepayCount, pendingQuotesCount, latestOrder] = await Promise.all([
+      this.prisma.orders.count(),
+      this.prisma.orders.count({ where: { status: 'pending' } }),
+      this.prisma.orders.count({ where: { status: { in: ['confirmed', 'shipping'] } } }),
+      this.prisma.orders.count({ where: { payment_method: 'sepay', payment_status: 'pending', status: { not: 'cancelled' } } }),
+      this.prisma.delivery_quote_requests.count({ where: { status: { in: ['requested', 'reviewing', 'quoted'] } } }),
+      this.prisma.orders.findFirst({
+        orderBy: { created_at: 'desc' },
+        select: { id: true, order_code: true, total_amount: true, status: true, payment_status: true, created_at: true }
+      })
+    ]);
+
+    const signature = [
+      totalCount,
+      pendingCount,
+      activeCount,
+      unpaidSepayCount,
+      pendingQuotesCount,
+      latestOrder?.id || '',
+      latestOrder?.status || '',
+      latestOrder?.payment_status || ''
+    ].join(':');
+
+    return {
+      totalCount,
+      pendingCount,
+      activeCount,
+      unpaidSepayCount,
+      pendingQuotesCount,
+      latestOrderId: latestOrder?.id || null,
+      latestOrderCode: latestOrder?.order_code || null,
+      latestTotalAmount: latestOrder?.total_amount ?? 0,
+      signature
+    };
+  }
+
+  /** Đếm số đơn đang giữ lịch giao trong ngày/khung giờ để kiểm soát quá tải ngày lễ. */
+  async countActiveOrdersInSlot(deliveryDate, deliverySlot = null) {
+    if (!deliveryDate) return 0;
+    const where = {
+      delivery_date: String(deliveryDate),
+      status: { not: 'cancelled' }
+    };
+    if (deliverySlot) {
+      where.delivery_slot = String(deliverySlot);
+    }
+    return this.prisma.orders.count({ where });
   }
 
   /**
@@ -631,9 +694,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         if (hasReceivedMoney) {
           const pendingCancellation = await tx.order_cancellation_requests.findFirst({ where: { order_id: order.id, status: 'pending' } });
           if (pendingCancellation) throw new ValidationError('Đơn đã có yêu cầu hủy đang chờ xử lý');
-          const cancellationRequest = await tx.order_cancellation_requests.create({ data: {
-            id: crypto.randomUUID(), order_id: order.id, requested_by: 'customer', reason: 'Khách yêu cầu hủy đơn có khoản thanh toán cần đối soát'
-          } });
+          const cancellationRequest = await tx.order_cancellation_requests.create({
+            data: {
+              id: crypto.randomUUID(), order_id: order.id, requested_by: 'customer', reason: 'Khách yêu cầu hủy đơn có khoản thanh toán cần đối soát'
+            }
+          });
           return { order: this._mapToDTO(order, []), cancellationRequest, notification: null };
         }
         if (order.status !== 'pending' || order.payment_status === 'paid') {
@@ -652,9 +717,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
           (hasReceivedMoney || ['paid', 'partially_paid'].includes(order.payment_status))) {
           const existingRequest = await tx.order_cancellation_requests.findFirst({ where: { order_id: order.id, status: 'pending' } });
           if (existingRequest) throw new ValidationError('Đơn đã có yêu cầu hủy đang chờ xử lý');
-          const cancellationRequest = await tx.order_cancellation_requests.create({ data: {
-            id: crypto.randomUUID(), order_id: order.id, requested_by: 'shop', reason: 'Shop không thể thực hiện đơn và yêu cầu hoàn đủ khoản đã nhận'
-          } });
+          const cancellationRequest = await tx.order_cancellation_requests.create({
+            data: {
+              id: crypto.randomUUID(), order_id: order.id, requested_by: 'shop', reason: 'Shop không thể thực hiện đơn và yêu cầu hoàn đủ khoản đã nhận'
+            }
+          });
           return { order: this._mapToDTO(order, []), cancellationRequest, notification: null };
         }
       }
@@ -976,13 +1043,15 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
     const date = new Date(transactionDate);
     if (Number.isNaN(date.getTime())) throw new ValidationError('Ngày giao dịch không hợp lệ');
     try {
-      const row = await this.prisma.unmatched_payment_transactions.create({ data: {
-        id: crypto.randomUUID(), provider_tx_id: providerTxId, amount,
-        payment_content: String(content || '').slice(0, 255),
-        bank_brand: String(bankBrand || 'SePay').slice(0, 50),
-        account_suffix: String(accountNumber || '').replace(/\D/g, '').slice(-4) || null,
-        transaction_date: date, status: 'unmatched'
-      } });
+      const row = await this.prisma.unmatched_payment_transactions.create({
+        data: {
+          id: crypto.randomUUID(), provider_tx_id: providerTxId, amount,
+          payment_content: String(content || '').slice(0, 255),
+          bank_brand: String(bankBrand || 'SePay').slice(0, 50),
+          account_suffix: String(accountNumber || '').replace(/\D/g, '').slice(-4) || null,
+          transaction_date: date, status: 'unmatched'
+        }
+      });
       return { ...this._mapUnmatchedPayment(row), duplicate: false };
     } catch (error) {
       if (error.code === 'P2002' || error.message?.includes('Unique constraint failed')) {
@@ -1092,9 +1161,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
           });
           if (order.user_id) {
             await tx.notifications.create({
-              data: { id: crypto.randomUUID(), user_id: order.user_id, order_id: order.id,
+              data: {
+                id: crypto.randomUUID(), user_id: order.user_id, order_id: order.id,
                 title: `Cần đối soát thanh toán #${order.order_code}`,
-                message: `Đã nhận ${amount.toLocaleString()}đ nhưng khoản này cần shop kiểm tra: ${reviewReason}.`, is_read: false }
+                message: `Đã nhận ${amount.toLocaleString()}đ nhưng khoản này cần shop kiểm tra: ${reviewReason}.`, is_read: false
+              }
             });
           }
           return { processed: false, duplicate: false, recorded: true, needsReview: true, cancelled: order.status === 'cancelled', order };
@@ -1107,21 +1178,23 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
             const change = JSON.parse(relatedChange.new_value || '{}');
             const adjustedTotal = Number(change.totalAmount || (order.total_amount + amount));
             const nextPaymentStatus = netReceived >= adjustedTotal ? 'paid' : (netReceived > 0 ? 'partially_paid' : 'pending');
-            await tx.orders.update({ where: { id: order.id }, data: {
-              ...(relatedChange.change_type === 'address' ? {
-                shipping_address: change.address,
-                delivery_area: change.area || null,
-                delivery_zone: change.zoneId || null,
-                delivery_place_id: change.placeId || null,
-                delivery_latitude: change.latitude ?? null,
-                delivery_longitude: change.longitude ?? null,
-                delivery_distance_meters: change.distanceMeters,
-                delivery_quote_at: change.quotedAt ? new Date(change.quotedAt) : new Date(),
-                shipping_fee: change.shippingFee
-              } : relatedChange.change_type === 'phone' ? { customer_phone: change.phone } : { recipient_phone: change.phone }),
-              total_amount: adjustedTotal,
-              payment_status: nextPaymentStatus
-            } });
+            await tx.orders.update({
+              where: { id: order.id }, data: {
+                ...(relatedChange.change_type === 'address' ? {
+                  shipping_address: change.address,
+                  delivery_area: change.area || null,
+                  delivery_zone: change.zoneId || null,
+                  delivery_place_id: change.placeId || null,
+                  delivery_latitude: change.latitude ?? null,
+                  delivery_longitude: change.longitude ?? null,
+                  delivery_distance_meters: change.distanceMeters,
+                  delivery_quote_at: change.quotedAt ? new Date(change.quotedAt) : new Date(),
+                  shipping_fee: change.shippingFee
+                } : relatedChange.change_type === 'phone' ? { customer_phone: change.phone } : { recipient_phone: change.phone }),
+                total_amount: adjustedTotal,
+                payment_status: nextPaymentStatus
+              }
+            });
             await tx.order_change_requests.update({ where: { id: relatedChange.id }, data: { status: 'applied', reviewed_at: new Date() } });
           }
         } else if (intent.purpose !== 'redelivery_fee') {
@@ -1134,9 +1207,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         }
         if (order.user_id) {
           await tx.notifications.create({
-            data: { id: crypto.randomUUID(), user_id: order.user_id, order_id: order.id,
+            data: {
+              id: crypto.randomUUID(), user_id: order.user_id, order_id: order.id,
               title: `Đã nhận khoản thanh toán #${order.order_code}`,
-              message: `SePay đã ghi nhận ${amount.toLocaleString()}đ (${intent.purpose}).`, is_read: false }
+              message: `SePay đã ghi nhận ${amount.toLocaleString()}đ (${intent.purpose}).`, is_read: false
+            }
           });
         }
         const updated = await tx.orders.findUnique({ where: { id: order.id }, include: { payment_transactions: true, payment_intents: true, payment_entries: true } });
@@ -1168,9 +1243,11 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       }
 
       const currentValue = changeType === 'address'
-        ? { address: order.shipping_address, area: order.delivery_area, zoneId: order.delivery_zone, placeId: order.delivery_place_id,
+        ? {
+          address: order.shipping_address, area: order.delivery_area, zoneId: order.delivery_zone, placeId: order.delivery_place_id,
           latitude: order.delivery_latitude, longitude: order.delivery_longitude,
-          distanceMeters: order.delivery_distance_meters, shippingFee: order.shipping_fee, totalAmount: order.total_amount }
+          distanceMeters: order.delivery_distance_meters, shippingFee: order.shipping_fee, totalAmount: order.total_amount
+        }
         : { phone: changeType === 'phone' ? order.customer_phone : order.recipient_phone };
       const targetShippingFee = changeType === 'address' ? Number(deliveryQuote?.fee) : order.shipping_fee;
       if (changeType === 'address' && (!deliveryQuote || !deliveryQuote.serviceable || !Number.isSafeInteger(targetShippingFee))) {
@@ -1179,20 +1256,24 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       const newTotal = order.total_amount + targetShippingFee - order.shipping_fee;
       if (newTotal <= 0) throw new ValidationError('Địa chỉ mới tạo tổng đơn không hợp lệ');
       const newValue = changeType === 'address'
-        ? { address: value.address, area: value.area, zoneId: deliveryQuote.zoneId, placeId: value.placeId || '',
+        ? {
+          address: value.address, area: value.area, zoneId: deliveryQuote.zoneId, placeId: value.placeId || '',
           latitude: deliveryQuote.latitude, longitude: deliveryQuote.longitude,
           distanceMeters: deliveryQuote.provider === 'local-mock' ? deliveryQuote.distanceMeters : null,
-          shippingFee: targetShippingFee, totalAmount: newTotal, quotedAt: deliveryQuote.quotedAt }
+          shippingFee: targetShippingFee, totalAmount: newTotal, quotedAt: deliveryQuote.quotedAt
+        }
         : { phone: value.phone };
       const delta = calculateAdditionalPaymentDue(order.total_amount, newTotal, calculateSettledAmount(order.payment_entries || []));
       const requiresAdmin = order.status === 'shipping';
       const requestId = crypto.randomUUID();
-      const request = await tx.order_change_requests.create({ data: {
-        id: requestId, order_id: order.id, change_type: changeType,
-        old_value: JSON.stringify(currentValue), new_value: JSON.stringify(newValue), added_fee: delta,
-        status: requiresAdmin ? 'pending' : (delta > 0 ? 'awaiting_payment' : 'applied'),
-        customer_confirmed_at: new Date(), ...(requiresAdmin || delta > 0 ? {} : { reviewed_at: new Date() })
-      } });
+      const request = await tx.order_change_requests.create({
+        data: {
+          id: requestId, order_id: order.id, change_type: changeType,
+          old_value: JSON.stringify(currentValue), new_value: JSON.stringify(newValue), added_fee: delta,
+          status: requiresAdmin ? 'pending' : (delta > 0 ? 'awaiting_payment' : 'applied'),
+          customer_confirmed_at: new Date(), ...(requiresAdmin || delta > 0 ? {} : { reviewed_at: new Date() })
+        }
+      });
 
       if (!requiresAdmin && delta === 0) {
         await this._applyOrderChange(tx, order, request, newValue, newTotal, targetShippingFee);
@@ -1256,18 +1337,26 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       if (['cancelled', 'completed', 'shipping'].includes(order.status)) throw new ValidationError('Đơn đã xuất phát hoặc kết thúc; hãy liên hệ shop để xử lý theo chính sách giao hàng');
       const pending = await tx.order_cancellation_requests.findFirst({ where: { order_id: order.id, status: 'pending' } });
       if (pending) throw new ValidationError('Đơn đã có yêu cầu hủy đang chờ shop xử lý');
-      return tx.order_cancellation_requests.create({ data: {
-        id: crypto.randomUUID(), order_id: order.id, requested_by: 'customer', reason: String(reason || '').slice(0, 2000) || 'Khách yêu cầu hủy đơn'
-      } });
+      return tx.order_cancellation_requests.create({
+        data: {
+          id: crypto.randomUUID(), order_id: order.id, requested_by: 'customer', reason: String(reason || '').slice(0, 2000) || 'Khách yêu cầu hủy đơn'
+        }
+      });
     });
   }
 
   /** Hủy đơn trong giao dịch ACID; khấu trừ phải có bằng chứng và không vượt số tiền đã nhận. */
   async reviewCancellationRequest({ requestId, approved, reviewerId, deductibleAmount = 0, costBreakdown = [], evidenceNote = '' }) {
     return this.prisma.$transaction(async tx => {
-      const request = await tx.order_cancellation_requests.findUnique({ where: { id: requestId }, include: { orders: { include: {
-        order_items: true, payment_entries: true, payment_transactions: true, delivery_attempts: true, refund_requests: true
-      } } } });
+      const request = await tx.order_cancellation_requests.findUnique({
+        where: { id: requestId }, include: {
+          orders: {
+            include: {
+              order_items: true, payment_entries: true, payment_transactions: true, delivery_attempts: true, refund_requests: true
+            }
+          }
+        }
+      });
       if (!request || request.status !== 'pending') throw new ValidationError('Yêu cầu hủy không còn chờ xử lý');
       if (!approved) {
         return tx.order_cancellation_requests.update({ where: { id: request.id }, data: { status: 'rejected', reviewed_by_id: reviewerId, reviewed_at: new Date(), evidence_note: evidenceNote || null } });
@@ -1299,10 +1388,12 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       for (const item of order.order_items) await tx.products.update({ where: { id: item.product_id }, data: { stock: { increment: item.quantity } } });
       if (order.voucher_code) await tx.vouchers.updateMany({ where: { code: order.voucher_code, used_count: { gt: 0 } }, data: { used_count: { decrement: 1 } } });
       const refundAmount = Math.max(0, received - deduction);
-      const updatedRequest = await tx.order_cancellation_requests.update({ where: { id: request.id }, data: {
-        status: 'approved', reviewed_by_id: reviewerId, reviewed_at: new Date(), deductible_amount: deduction, refund_amount: refundAmount,
-        cost_breakdown_json: JSON.stringify(normalizedCosts), evidence_note: String(evidenceNote || '').slice(0, 2000) || null
-      } });
+      const updatedRequest = await tx.order_cancellation_requests.update({
+        where: { id: request.id }, data: {
+          status: 'approved', reviewed_by_id: reviewerId, reviewed_at: new Date(), deductible_amount: deduction, refund_amount: refundAmount,
+          cost_breakdown_json: JSON.stringify(normalizedCosts), evidence_note: String(evidenceNote || '').slice(0, 2000) || null
+        }
+      });
       if (deduction > 0) await tx.order_payment_entries.create({
         data: {
           id: crypto.randomUUID(), order_id: order.id, entry_type: 'cancellation_cost', direction: 'out', channel: 'internal',
@@ -1311,11 +1402,13 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         }
       });
       if (refundAmount > 0) {
-        await tx.refund_requests.create({ data: {
-          id: `REF-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
-          order_id: order.id, amount: refundAmount, reason: `Hoàn tiền do hủy đơn #${order.order_code}`,
-          status: 'pending_approval', requested_by_id: reviewerId, requested_by_name: 'Xử lý yêu cầu hủy'
-        } });
+        await tx.refund_requests.create({
+          data: {
+            id: `REF-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+            order_id: order.id, amount: refundAmount, reason: `Hoàn tiền do hủy đơn #${order.order_code}`,
+            status: 'pending_approval', requested_by_id: reviewerId, requested_by_name: 'Xử lý yêu cầu hủy'
+          }
+        });
       }
       return { request: updatedRequest, refundAmount };
     });
@@ -1353,16 +1446,20 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         const zoneFee = Number(order.shipping_fee || 0);
         const available = Math.max(0, calculateSettledAmount(order.payment_entries));
         const charged = Math.min(zoneFee, available);
-        if (charged > 0) await tx.order_payment_entries.create({ data: {
-          id: crypto.randomUUID(), order_id: order.id, entry_type: 'delivery_failure_fee', direction: 'out', channel: 'internal', amount: charged,
-          external_ref: `FAILDELIVERY:${latest.id}`, actor_id: actorId || null, note: 'Cấn phí chuyến giao thất bại theo vùng đã công bố'
-        } });
+        if (charged > 0) await tx.order_payment_entries.create({
+          data: {
+            id: crypto.randomUUID(), order_id: order.id, entry_type: 'delivery_failure_fee', direction: 'out', channel: 'internal', amount: charged,
+            external_ref: `FAILDELIVERY:${latest.id}`, actor_id: actorId || null, note: 'Cấn phí chuyến giao thất bại theo vùng đã công bố'
+          }
+        });
         const deadline = latest.attempt_number === 1 ? new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) : null;
-        return tx.delivery_attempts.update({ where: { id: latest.id }, data: {
-          status: latest.attempt_number === 1 ? 'failed' : 'exception_required', failed_at: now,
-          fail_reason: String(reason || 'Không gặp được người nhận').slice(0, 255), contact_log: String(contactLog || '').slice(0, 4000),
-          fee_charged: charged, reschedule_deadline: deadline
-        } });
+        return tx.delivery_attempts.update({
+          where: { id: latest.id }, data: {
+            status: latest.attempt_number === 1 ? 'failed' : 'exception_required', failed_at: now,
+            fail_reason: String(reason || 'Không gặp được người nhận').slice(0, 255), contact_log: String(contactLog || '').slice(0, 4000),
+            fee_charged: charged, reschedule_deadline: deadline
+          }
+        });
       }
       throw new ValidationError('Thao tác giao hàng không hợp lệ');
     });
@@ -1416,11 +1513,13 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       await this.prisma.$transaction(async tx => {
         const sent = await tx.delivery_attempts.updateMany({ where: { id: attempt.id, reminder_sent_at: null }, data: { reminder_sent_at: now } });
         if (sent.count !== 1 || !attempt.orders.user_id) return;
-        await tx.notifications.create({ data: {
-          id: crypto.randomUUID(), user_id: attempt.orders.user_id, order_id: attempt.orders.id,
-          title: `Nhắc hẹn giao lại đơn #${attempt.orders.order_code}`,
-          message: 'Thời hạn hẹn giao lại còn khoảng 24 giờ. Vui lòng liên hệ shop để thống nhất chuyến giao; quá hạn đơn sẽ được đóng và shop xử lý hoàn phần tiền còn lại.', is_read: false
-        } });
+        await tx.notifications.create({
+          data: {
+            id: crypto.randomUUID(), user_id: attempt.orders.user_id, order_id: attempt.orders.id,
+            title: `Nhắc hẹn giao lại đơn #${attempt.orders.order_code}`,
+            message: 'Thời hạn hẹn giao lại còn khoảng 24 giờ. Vui lòng liên hệ shop để thống nhất chuyến giao; quá hạn đơn sẽ được đóng và shop xử lý hoàn phần tiền còn lại.', is_read: false
+          }
+        });
       });
     }
 
@@ -1442,20 +1541,24 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
         const approvedLegacy = hasLedgerReceipt ? 0 : (order.refund_requests || []).filter(item => item.status === 'approved').reduce((sum, item) => sum + Number(item.amount || 0), 0);
         const refundAmount = Math.max(0, (hasLedgerReceipt ? receivedFromLedger : legacyReceived) - alreadyPending - approvedLegacy);
         if (refundAmount > 0) {
-          await tx.refund_requests.create({ data: {
-            id: `REF-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
-            order_id: order.id, amount: refundAmount, reason: 'Hoàn phần tiền còn lại do hết hạn hẹn giao lại',
-            status: 'pending_approval', requested_by_name: 'Tác vụ tự động giao hàng'
-          } });
+          await tx.refund_requests.create({
+            data: {
+              id: `REF-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+              order_id: order.id, amount: refundAmount, reason: 'Hoàn phần tiền còn lại do hết hạn hẹn giao lại',
+              status: 'pending_approval', requested_by_name: 'Tác vụ tự động giao hàng'
+            }
+          });
         }
-        if (order.user_id) await tx.notifications.create({ data: {
-          id: crypto.randomUUID(), user_id: order.user_id, order_id: order.id,
-          title: `Đơn #${order.order_code} đã hết hạn hẹn giao lại`,
-          message: refundAmount > 0
-            ? `Thời hạn hẹn giao đã hết. Shop đã đóng đơn và tạo yêu cầu hoàn ${refundAmount.toLocaleString()}đ để nhân viên đối soát.`
-            : 'Thời hạn hẹn giao đã hết và đơn đã được đóng. Vui lòng liên hệ shop nếu cần hỗ trợ.',
-          is_read: false
-        } });
+        if (order.user_id) await tx.notifications.create({
+          data: {
+            id: crypto.randomUUID(), user_id: order.user_id, order_id: order.id,
+            title: `Đơn #${order.order_code} đã hết hạn hẹn giao lại`,
+            message: refundAmount > 0
+              ? `Thời hạn hẹn giao đã hết. Shop đã đóng đơn và tạo yêu cầu hoàn ${refundAmount.toLocaleString()}đ để nhân viên đối soát.`
+              : 'Thời hạn hẹn giao đã hết và đơn đã được đóng. Vui lòng liên hệ shop nếu cần hỗ trợ.',
+            is_read: false
+          }
+        });
         closedCount += 1;
       });
     }
@@ -1475,8 +1578,10 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       if (amount > balance) throw new ValidationError(`Số tiền vượt quá số còn phải thu (${balance.toLocaleString()}đ)`);
       if (!['shipping', 'completed'].includes(order.status)) throw new ValidationError('Chỉ ghi nhận tiền mặt khi đơn đang giao hoặc đã giao');
       await tx.order_payment_entries.create({
-        data: { id: crypto.randomUUID(), order_id: order.id, entry_type: 'cod_cash', direction: 'in', channel: 'cash', amount,
-          external_ref: `CASH:${crypto.randomUUID()}`, actor_id: actorId, note: String(note || '').slice(0, 500) || 'Thu tiền mặt khi giao' }
+        data: {
+          id: crypto.randomUUID(), order_id: order.id, entry_type: 'cod_cash', direction: 'in', channel: 'cash', amount,
+          external_ref: `CASH:${crypto.randomUUID()}`, actor_id: actorId, note: String(note || '').slice(0, 500) || 'Thu tiền mặt khi giao'
+        }
       });
       const updatedStatus = collected + amount >= order.total_amount ? 'paid' : 'partially_paid';
       await tx.orders.update({ where: { id: order.id }, data: { payment_status: updatedStatus } });
@@ -1718,15 +1823,15 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       completedAt: order.completed_at,
       paymentTransactions: Array.isArray(order.payment_transactions)
         ? order.payment_transactions.map(t => ({
-            id: t.id,
-            provider: t.provider,
-            providerTxId: t.provider_tx_id,
-            provider_tx_id: t.provider_tx_id,
-            amount: t.amount,
-            bankBrand: t.bank_brand,
-            accountNumber: t.account_number,
-            transactionDate: t.transaction_date
-          }))
+          id: t.id,
+          provider: t.provider,
+          providerTxId: t.provider_tx_id,
+          provider_tx_id: t.provider_tx_id,
+          amount: t.amount,
+          bankBrand: t.bank_brand,
+          accountNumber: t.account_number,
+          transactionDate: t.transaction_date
+        }))
         : [],
       paymentIntents: Array.isArray(order.payment_intents) ? order.payment_intents.filter(Boolean).map(intent => ({
         id: intent.id, purpose: intent.purpose, referenceCode: intent.reference_code, amount: intent.amount,
@@ -1761,19 +1866,19 @@ export class PrismaOrderRepository extends OrderRepositoryPort {
       })() : null,
       refundRequests: Array.isArray(order.refund_requests)
         ? order.refund_requests.map(r => ({
-            id: r.id,
-            orderId: r.order_id,
-            amount: r.amount,
-            reason: r.reason,
-            bankInfo: r.bank_info || '',
-            status: r.status,
-            requestedByName: r.requested_by_name || 'Thu ngân',
-            requestedAt: r.requested_at,
-            reviewedByName: r.reviewed_by_name || null,
-            reviewedAt: r.reviewed_at,
-            adminNote: r.admin_note || '',
-            refundTxRef: r.refund_tx_ref || ''
-          }))
+          id: r.id,
+          orderId: r.order_id,
+          amount: r.amount,
+          reason: r.reason,
+          bankInfo: r.bank_info || '',
+          status: r.status,
+          requestedByName: r.requested_by_name || 'Thu ngân',
+          requestedAt: r.requested_at,
+          reviewedByName: r.reviewed_by_name || null,
+          reviewedAt: r.reviewed_at,
+          adminNote: r.admin_note || '',
+          refundTxRef: r.refund_tx_ref || ''
+        }))
         : [],
       items: items
     };

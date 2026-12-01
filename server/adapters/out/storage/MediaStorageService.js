@@ -69,7 +69,10 @@ export async function saveProcessedMedia(webpBuffer, { folder = 'products', publ
     });
   }
 
-  // 2. Fallback: Lưu vào thư mục uploads/ cục bộ
+  // 2. Fallback: Lưu vào thư mục uploads/ cục bộ (chỉ dùng cho local/test; production bắt buộc Cloudinary để tránh mất ảnh khi container khởi động lại)
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_LOCAL_UPLOADS_IN_PROD !== 'true') {
+    throw Object.assign(new Error('Dịch vụ lưu trữ ảnh đám mây Cloudinary chưa được cấu hình trên môi trường production.'), { statusCode: 503 });
+  }
   const targetDir = path.join(UPLOADS_ROOT, folder);
   if (!fs.existsSync(targetDir)) {
     fs.mkdirSync(targetDir, { recursive: true });
