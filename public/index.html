@@ -21,8 +21,8 @@
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="./css/reset.css?v=20261114_hero_v7">
   <link rel="stylesheet" href="./css/variables.css?v=20261114_hero_v7">
-  <link rel="stylesheet" href="./css/style.css?v=20261115_google_maps_v2">
-  <link rel="stylesheet" href="./css/responsive.css?v=20261115_google_maps_v2">
+  <link rel="stylesheet" href="./css/style.css?v=20261201_browse_v1">
+  <link rel="stylesheet" href="./css/responsive.css?v=20261201_browse_v1">
   <link rel="stylesheet" href="./css/chatbot.css?v=20261114_hero_v7">
 
   <!-- IMPORTMAP (Nạp Axios nội bộ từ public/vendor/) -->
@@ -96,6 +96,8 @@
           <span class="search-box-separator"></span>
           <input type="text" id="searchInput" class="search-input" placeholder="Nhập từ khóa cần tìm..."
             autocomplete="off">
+          <button type="button" id="searchClearBtn" class="search-clear-btn hidden" aria-label="Xóa từ khóa tìm kiếm"
+            title="Xóa từ khóa">✕</button>
           <button id="searchBtn" class="search-btn" aria-label="Tìm kiếm">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
               <circle cx="11" cy="11" r="8"></circle>
@@ -484,6 +486,20 @@
           <button type="button" class="btn-close-sidebar" id="btnCloseSidebar" aria-label="Đóng bộ lọc">✕</button>
         </div>
 
+        <!-- 0. HỘP CHỌN DANH MỤC -->
+        <div class="filter-box">
+          <h3 class="filter-box-title">CHỌN DANH MỤC</h3>
+          <ul class="filter-options-list" id="sidebarCategoryOptions">
+            <li>
+              <label class="filter-check-label">
+                <input type="radio" name="sidebarCategory" value="0" checked>
+                <span class="custom-radio"></span>
+                <span>Tất cả danh mục</span>
+              </label>
+            </li>
+          </ul>
+        </div>
+
         <!-- 1. HỘP CHỌN GIÁ (7 MỨC CHUẨN HOAHANDMADE.VN) -->
         <div class="filter-box">
           <h3 class="filter-box-title">CHỌN GIÁ</h3>
@@ -553,22 +569,29 @@
           <ul class="filter-options-list" id="sidebarMaterialOptions">
             <li>
               <label class="filter-check-label">
-                <input type="checkbox" name="sidebarMaterial" value="kem-nhung" checked>
-                <span class="custom-checkbox"></span>
+                <input type="radio" name="sidebarMaterial" value="all" checked>
+                <span class="custom-radio"></span>
+                <span>Tất cả chất liệu</span>
+              </label>
+            </li>
+            <li>
+              <label class="filter-check-label">
+                <input type="radio" name="sidebarMaterial" value="kem-nhung">
+                <span class="custom-radio"></span>
                 <span>Kẽm nhung (100% thủ công)</span>
               </label>
             </li>
             <li>
               <label class="filter-check-label">
-                <input type="checkbox" name="sidebarMaterial" value="giay-nhun">
-                <span class="custom-checkbox"></span>
+                <input type="radio" name="sidebarMaterial" value="giay-nhun">
+                <span class="custom-radio"></span>
                 <span>Giấy nhún</span>
               </label>
             </li>
             <li>
               <label class="filter-check-label">
-                <input type="checkbox" name="sidebarMaterial" value="len">
-                <span class="custom-checkbox"></span>
+                <input type="radio" name="sidebarMaterial" value="len">
+                <span class="custom-radio"></span>
                 <span>Len handmade</span>
               </label>
             </li>
@@ -1844,7 +1867,7 @@
   <div id="aiChatWidget"></div>
 
   <!-- SCRIPT ES6 MODULE CHÍNH -->
-  <script type="module" src="./js/main.js?v=20261115_google_area_rates_v1"></script>
+  <script type="module" src="./js/main.js?v=20261201_browse_v1"></script>
   <script type="module" src="./js/chatbot.js?v=20261114_filter_v7"></script>
 
 </body>

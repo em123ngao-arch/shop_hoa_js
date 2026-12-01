@@ -716,7 +716,8 @@
     visibility: hidden;
     transition: all 0.3s;
   }
-  .sidebar-backdrop.active {
+  .sidebar-backdrop.active,
+  .sidebar-backdrop.open {
     opacity: 1 !important;
     visibility: visible !important;
   }

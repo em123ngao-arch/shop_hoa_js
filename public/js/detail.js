@@ -53,7 +53,9 @@ async function renderDetail(product) {
   // Cập nhật Breadcrumbs
   if (breadcrumbCategory) {
     breadcrumbCategory.textContent = product.categoryName || 'Hoa Kẽm Nhung';
-    breadcrumbCategory.href = `./index.html`;
+    breadcrumbCategory.href = product.categoryId
+      ? `./index.html?category=${encodeURIComponent(String(product.categoryId))}#products`
+      : './index.html#products';
   }
   if (breadcrumbProduct) {
     breadcrumbProduct.textContent = product.name;

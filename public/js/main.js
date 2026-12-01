@@ -45,7 +45,7 @@ import {
   formatVoucherDisplay,
   isOrderPaid,
   isUnpaidSepayOrder
-} from './business-rules.js?v=20261114_filter_v7';
+} from './business-rules.js?v=20261201_browse_v1';
 import {
   initUniversalCartDrawer,
   openCartDrawer,
@@ -81,7 +81,9 @@ const categoryList = document.querySelector('#categoryList');
 const visualCategoryGrid = document.querySelector('#visualCategoryGrid');
 const productList = document.querySelector('#productList');
 const searchInput = document.querySelector('#searchInput');
+const searchClearBtn = document.querySelector('#searchClearBtn');
 const searchBtn = document.querySelector('#searchBtn');
+let searchDebounceTimer = null;
 const loadingElement = document.querySelector('#loading');
 const errorElement = document.querySelector('#error');
 const productCountElement = document.querySelector('#productCount');
@@ -90,45 +92,89 @@ const activeFilterTags = document.querySelector('#activeFilterTags');
 const btnClearAllFilters = document.querySelector('#btnClearAllFilters');
 
 /**
- * 1. HÀM RENDER DANH MỤC HOA DẠNG PILL
- * Sử dụng forEach và innerHTML theo đúng cách viết của Thầy
+ * Đặt lại từng tiêu chí lọc đơn lẻ dùng chung cho thanh Active Tags
+ */
+function clearSingleFilter(clearKey) {
+  if (clearKey === 'color') currentColor = 'all';
+  if (clearKey === 'flowerType') currentFlowerType = 'all';
+  if (clearKey === 'occasion') currentOccasion = 'all';
+  if (clearKey === 'price') currentPriceRange = 'all';
+  if (clearKey === 'material') currentMaterial = 'all';
+  if (clearKey === 'category') currentCategoryId = '0';
+  if (clearKey === 'search' && searchInput) searchInput.value = '';
+
+  syncSidebarInputs();
+  syncActiveCategoryPills();
+  syncActiveVisualCards();
+  syncActiveFilterChips();
+  applyFilters(true);
+}
+
+/**
+ * 1. HÀM RENDER DANH MỤC HOA DẠNG PILL & SIDEBAR RADIOS
  */
 function renderCategories(categories) {
-  if (!categoryList) return;
-
-  // Nút đầu tiên là "Tất cả" với data-category="0"
-  categoryList.innerHTML = `
-    <button class="category-btn active" data-category="0">
-      Tất cả hoa
-    </button>
-  `;
-
-  // Duyệt qua từng danh mục và tạo nút
-  categories.forEach(category => {
-    categoryList.innerHTML += `
-      <button class="category-btn" data-category="${escapeHTML(category.id)}">
-        ${escapeHTML(category.name)}
+  if (categoryList) {
+    categoryList.innerHTML = `
+      <button class="category-btn active" data-category="0">
+        Tất cả hoa
       </button>
     `;
-  });
 
-  // Lắng nghe sự kiện click trên từng nút danh mục
-  const categoryButtons = document.querySelectorAll('.category-btn');
-  categoryButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      categoryButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      const catId = String(btn.dataset.category || '0');
-      currentCategoryId = catId;
-      // Khi chọn category dạng pill, reset các tiêu chí dịp & loài hoa để tránh xung đột
-      currentFlowerType = 'all';
-      currentOccasion = 'all';
-      syncActiveVisualCards();
-      syncActiveFilterChips();
-      applyFilters(true);
+    categories.forEach(category => {
+      categoryList.innerHTML += `
+        <button class="category-btn" data-category="${escapeHTML(category.id)}">
+          ${escapeHTML(category.name)}
+        </button>
+      `;
     });
-  });
+
+    const categoryButtons = document.querySelectorAll('.category-btn');
+    categoryButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        categoryButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const catId = String(btn.dataset.category || '0');
+        currentCategoryId = catId;
+        currentFlowerType = 'all';
+        currentOccasion = 'all';
+        syncSidebarInputs();
+        syncActiveVisualCards();
+        syncActiveFilterChips();
+        applyFilters(true);
+      });
+    });
+  }
+
+  const sidebarCatList = document.querySelector('#sidebarCategoryOptions');
+  if (sidebarCatList) {
+    const items = [
+      { id: '0', name: 'Tất cả danh mục' },
+      ...(categories || [])
+    ];
+    sidebarCatList.innerHTML = items.map(cat => `
+      <li>
+        <label class="filter-check-label">
+          <input type="radio" name="sidebarCategory" value="${escapeHTML(String(cat.id))}" ${String(currentCategoryId) === String(cat.id) ? 'checked' : ''}>
+          <span class="custom-radio"></span>
+          <span>${escapeHTML(cat.name)}</span>
+        </label>
+      </li>
+    `).join('');
+
+    sidebarCatList.querySelectorAll('input[name="sidebarCategory"]').forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        currentCategoryId = String(e.target.value || '0');
+        currentFlowerType = 'all';
+        currentOccasion = 'all';
+        syncActiveCategoryPills();
+        syncActiveVisualCards();
+        syncActiveFilterChips();
+        applyFilters(true);
+      });
+    });
+  }
 }
 
 /**
@@ -225,19 +271,7 @@ function setupFilterToolbarInteractions() {
     activeFilterTags.addEventListener('click', (e) => {
       const removeBtn = e.target.closest('.tag-remove');
       if (!removeBtn) return;
-      const clearKey = removeBtn.dataset.clear;
-      if (clearKey === 'color') currentColor = 'all';
-      if (clearKey === 'flowerType') currentFlowerType = 'all';
-      if (clearKey === 'occasion') currentOccasion = 'all';
-      if (clearKey === 'price') currentPriceRange = 'all';
-      if (clearKey === 'material') currentMaterial = 'all';
-      if (clearKey === 'category') currentCategoryId = '0';
-
-      syncActiveCategoryPills();
-      syncActiveVisualCards();
-      syncActiveFilterChips();
-      syncSidebarInputs();
-      applyFilters(true);
+      clearSingleFilter(removeBtn.dataset.clear);
     });
   }
 }
@@ -318,15 +352,17 @@ function readUrlParams() {
   const pSearch = getParam('search') || getParam('q');
   const pPage = getParam('page');
 
-  if (pPrice) currentPriceRange = pPrice;
-  if (pMat) currentMaterial = pMat;
-  if (pCol) currentColor = pCol;
-  if (pFlower) currentFlowerType = pFlower;
-  if (pOccasion) currentOccasion = pOccasion;
-  if (pCat) currentCategoryId = pCat;
-  if (pSort) catalogSort = pSort;
+  if (pPrice) currentPriceRange = pPrice.trim();
+  if (pMat) currentMaterial = pMat.trim();
+  if (pCol) currentColor = pCol.trim() === 'ket-hop' ? 'da-sac' : pCol.trim();
+  if (pFlower) currentFlowerType = pFlower.trim();
+  if (pOccasion) currentOccasion = pOccasion.trim();
+  if (pCat) currentCategoryId = pCat.trim();
+  if (pSort) catalogSort = pSort.trim();
   if (pSearch && searchInput) searchInput.value = pSearch;
-  if (pPage && !isNaN(Number(pPage))) catalogPagination.currentPage = Number(pPage);
+  if (pPage && Number.isFinite(Number(pPage)) && Number(pPage) >= 1) {
+    catalogPagination.currentPage = Math.floor(Number(pPage));
+  }
 }
 
 /**
@@ -358,6 +394,12 @@ function updateUrlParams() {
  * Đồng bộ giá trị input trên Sidebar và Header với state JS
  */
 function syncSidebarInputs() {
+  // Sync Category Radio in Sidebar
+  const catRadios = document.querySelectorAll('input[name="sidebarCategory"]');
+  catRadios.forEach(r => {
+    r.checked = (r.value === String(currentCategoryId));
+  });
+
   // Sync Price Radio in Sidebar
   const priceRadios = document.querySelectorAll('input[name="sidebarPrice"]');
   priceRadios.forEach(r => {
@@ -367,17 +409,13 @@ function syncSidebarInputs() {
   // Sync Price Select in Header Composite Search
   const headerPriceSelect = document.querySelector('#headerPriceFilter');
   if (headerPriceSelect) {
-    headerPriceSelect.value = (currentPriceRange === 'all' ? '' : currentPriceRange);
+    headerPriceSelect.value = currentPriceRange || 'all';
   }
 
-  // Sync Material Checkboxes in Sidebar
-  const materialCheckboxes = document.querySelectorAll('input[name="sidebarMaterial"]');
-  materialCheckboxes.forEach(cb => {
-    if (currentMaterial === 'all') {
-      cb.checked = (cb.value === 'kem-nhung');
-    } else {
-      cb.checked = (cb.value === currentMaterial);
-    }
+  // Sync Material Radios in Sidebar
+  const materialRadios = document.querySelectorAll('input[name="sidebarMaterial"]');
+  materialRadios.forEach(r => {
+    r.checked = (r.value === currentMaterial);
   });
 
   // Sync Color Buttons in Sidebar
@@ -391,6 +429,11 @@ function syncSidebarInputs() {
   flowerRadios.forEach(r => {
     r.checked = (r.value === currentFlowerType);
   });
+
+  // Sync Clear Search Button visibility
+  if (searchClearBtn && searchInput) {
+    searchClearBtn.classList.toggle('hidden', searchInput.value.trim() === '');
+  }
 
   // Sync Sort Select
   if (catalogSortSelect) {
@@ -426,7 +469,7 @@ function resetAllFilters() {
 
 /**
  * Cập nhật thanh hiển thị các bộ lọc đang kích hoạt (Active Filter Tags)
- * ZERO EMOJI - Thiết kế sang trọng, tối giản
+ * Toàn bộ nhãn hiển thị đều được thoát HTML an toàn chống DOM XSS
  */
 function updateActiveFilterStatus(filteredCount = 0) {
   const colorLabels = {
@@ -477,26 +520,34 @@ function updateActiveFilterStatus(filteredCount = 0) {
     'len': 'Hoa Móc Len'
   };
 
-  const tags = [];
+  const tagItems = [];
+  const searchQuery = searchInput ? searchInput.value.trim() : '';
+  if (searchQuery) {
+    tagItems.push({ key: 'search', label: `Từ khóa: "${searchQuery}"`, title: 'Xóa từ khóa tìm kiếm' });
+  }
   if (currentColor !== 'all') {
-    tags.push(`<span class="active-filter-tag">${colorLabels[currentColor] || currentColor} <span class="tag-remove" data-clear="color" title="Bỏ lọc màu này">✕</span></span>`);
+    tagItems.push({ key: 'color', label: colorLabels[currentColor] || currentColor, title: 'Bỏ lọc màu này' });
   }
   if (currentFlowerType !== 'all') {
-    tags.push(`<span class="active-filter-tag">${flowerLabels[currentFlowerType] || currentFlowerType} <span class="tag-remove" data-clear="flowerType" title="Bỏ lọc loại hoa">✕</span></span>`);
+    tagItems.push({ key: 'flowerType', label: flowerLabels[currentFlowerType] || currentFlowerType, title: 'Bỏ lọc loại hoa' });
   }
   if (currentOccasion !== 'all') {
-    tags.push(`<span class="active-filter-tag">${occasionLabels[currentOccasion] || currentOccasion} <span class="tag-remove" data-clear="occasion" title="Bỏ lọc dịp này">✕</span></span>`);
+    tagItems.push({ key: 'occasion', label: occasionLabels[currentOccasion] || currentOccasion, title: 'Bỏ lọc dịp này' });
   }
   if (currentPriceRange !== 'all') {
-    tags.push(`<span class="active-filter-tag">${priceLabels[currentPriceRange] || currentPriceRange} <span class="tag-remove" data-clear="price" title="Bỏ lọc mức giá">✕</span></span>`);
+    tagItems.push({ key: 'price', label: priceLabels[currentPriceRange] || currentPriceRange, title: 'Bỏ lọc mức giá' });
   }
   if (currentMaterial !== 'all') {
-    tags.push(`<span class="active-filter-tag">${materialLabels[currentMaterial] || currentMaterial} <span class="tag-remove" data-clear="material" title="Bỏ lọc chất liệu">✕</span></span>`);
+    tagItems.push({ key: 'material', label: materialLabels[currentMaterial] || currentMaterial, title: 'Bỏ lọc chất liệu' });
   }
   if (currentCategoryId !== '0') {
     const cat = allCategories.find(c => String(c.id) === String(currentCategoryId));
-    tags.push(`<span class="active-filter-tag">Danh mục: ${cat ? cat.name : currentCategoryId} <span class="tag-remove" data-clear="category" title="Bỏ lọc danh mục">✕</span></span>`);
+    tagItems.push({ key: 'category', label: `Danh mục: ${cat ? cat.name : currentCategoryId}`, title: 'Bỏ lọc danh mục' });
   }
+
+  const tags = tagItems.map(item => `
+    <span class="active-filter-tag">${escapeHTML(item.label)} <span class="tag-remove" data-clear="${escapeHTML(item.key)}" title="${escapeHTML(item.title)}">✕</span></span>
+  `);
 
   // 1. Cập nhật thanh Active Filter Tags kiểu mới (#activeFilterTagsBar)
   const activeTagsBar = document.querySelector('#activeFilterTagsBar');
@@ -537,6 +588,8 @@ function updateActiveFilterStatus(filteredCount = 0) {
     currentTitle = `Hoa Kẽm Nhung - ${colorLabels[currentColor] || currentColor}`;
   } else if (currentMaterial !== 'all') {
     currentTitle = materialLabels[currentMaterial] || 'Hoa Thủ Công';
+  } else if (searchQuery) {
+    currentTitle = `Tìm kiếm: "${searchQuery}"`;
   }
 
   if (bcCurrent) bcCurrent.textContent = currentTitle;
@@ -577,6 +630,16 @@ function setupMegaNavInteractions() {
 /**
  * THIẾT LẬP TÌM KIẾM LIÊN HỢP HEADER (COMPOSITE SEARCH: CHỌN MỨC GIÁ + TỪ KHÓA)
  */
+function flushSearchAndScroll() {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = null;
+  }
+  syncSidebarInputs();
+  applyFilters(true);
+  document.querySelector('#products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function setupCompositeSearchInteractions() {
   const headerPriceFilter = document.querySelector('#headerPriceFilter');
   if (headerPriceFilter) {
@@ -589,43 +652,68 @@ function setupCompositeSearchInteractions() {
   }
 
   if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      if (searchClearBtn) {
+        searchClearBtn.classList.toggle('hidden', searchInput.value.trim() === '');
+      }
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        searchDebounceTimer = null;
+        applyFilters(true);
+      }, 180);
+    });
+
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        applyFilters(true);
-        document.querySelector('#products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        flushSearchAndScroll();
       }
+    });
+  }
+
+  if (searchClearBtn) {
+    searchClearBtn.addEventListener('click', () => {
+      if (searchInput) {
+        searchInput.value = '';
+        searchInput.focus();
+      }
+      if (searchDebounceTimer) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+      }
+      syncSidebarInputs();
+      applyFilters(true);
+    });
+  }
+
+  if (searchBtn) {
+    searchBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      flushSearchAndScroll();
     });
   }
 }
 
 /**
- * THIẾT LẬP BỘ LỌC CỘT TRÁI (SIDEBAR FILTERS: 7 MỨC GIÁ, CHẤT LIỆU, MÀU SẮC, LOÀI HOA)
+ * THIẾT LẬP BỘ LỌC CỘT TRÁI (SIDEBAR FILTERS: DANH MỤC, 7 MỨC GIÁ, CHẤT LIỆU, MÀU SẮC, LOÀI HOA)
  */
 function setupSidebarFilterInteractions() {
   // 1. Radio chọn mức giá
   const priceRadios = document.querySelectorAll('input[name="sidebarPrice"]');
   priceRadios.forEach(radio => {
     radio.addEventListener('change', (e) => {
-      currentPriceRange = e.target.value;
+      currentPriceRange = e.target.value || 'all';
       const headerPrice = document.querySelector('#headerPriceFilter');
-      if (headerPrice) headerPrice.value = (currentPriceRange === 'all' ? '' : currentPriceRange);
+      if (headerPrice) headerPrice.value = currentPriceRange || 'all';
       applyFilters(true);
     });
   });
 
-  // 2. Checkbox chọn chất liệu
-  const matCheckboxes = document.querySelectorAll('input[name="sidebarMaterial"]');
-  matCheckboxes.forEach(cb => {
-    cb.addEventListener('change', (e) => {
-      if (e.target.checked) {
-        currentMaterial = e.target.value;
-        matCheckboxes.forEach(other => {
-          if (other !== e.target) other.checked = false;
-        });
-      } else {
-        currentMaterial = 'all';
-      }
+  // 2. Radio chọn chất liệu (đồng bộ chuẩn với Giá & Loại hoa)
+  const matRadios = document.querySelectorAll('input[name="sidebarMaterial"]');
+  matRadios.forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      currentMaterial = e.target.value || 'all';
       applyFilters(true);
     });
   });
@@ -649,7 +737,7 @@ function setupSidebarFilterInteractions() {
   const flowerRadios = document.querySelectorAll('input[name="sidebarFlowerType"]');
   flowerRadios.forEach(radio => {
     radio.addEventListener('change', (e) => {
-      currentFlowerType = e.target.value;
+      currentFlowerType = e.target.value || 'all';
       applyFilters(true);
     });
   });
@@ -678,19 +766,7 @@ function setupSidebarFilterInteractions() {
     activeTagsList.addEventListener('click', (e) => {
       const removeBtn = e.target.closest('.tag-remove');
       if (!removeBtn) return;
-      const clearKey = removeBtn.dataset.clear;
-      if (clearKey === 'color') currentColor = 'all';
-      if (clearKey === 'flowerType') currentFlowerType = 'all';
-      if (clearKey === 'occasion') currentOccasion = 'all';
-      if (clearKey === 'price') currentPriceRange = 'all';
-      if (clearKey === 'material') currentMaterial = 'all';
-      if (clearKey === 'category') currentCategoryId = '0';
-
-      syncSidebarInputs();
-      syncActiveCategoryPills();
-      syncActiveVisualCards();
-      syncActiveFilterChips();
-      applyFilters(true);
+      clearSingleFilter(removeBtn.dataset.clear);
     });
   }
 }
@@ -779,6 +855,7 @@ function setupMobileDrawerInteractions() {
     const q = drawerSearchInput.value.trim();
     if (searchInput) searchInput.value = q;
     closeDrawer();
+    syncSidebarInputs();
     applyFilters(true);
     document.querySelector('#products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -1138,44 +1215,33 @@ function applyFilters(resetPage = false) {
   updateUrlParams();
 }
 
-/**
- * 4. XỬ LÝ SỰ KIỆN TÌM KIẾM (EVENT LISTENER)
- * Kế thừa chuẩn theo code của Thầy (lắng nghe sự kiện input)
- */
-if (searchInput) {
-  searchInput.addEventListener('input', () => {
-    applyFilters(true);
-  });
-}
-
-
-// Lắng nghe sự kiện thay đổi sắp xếp
+// Lắng nghe sự kiện thay đổi sắp xếp & điều hướng từ các section nổi bật
 const catalogSortSelect = document.querySelector('#catalogSortSelect');
-// Xu ly click "Kham pha them" o section Mau Hoa Moi Nhat -> Cuon xuong danh muc va chon sap xep moi nhat
-const moreArrivalsBtn = document.querySelector('.section-link-more');
-if (moreArrivalsBtn) {
-  moreArrivalsBtn.addEventListener('click', (e) => {
-    e.preventDefault();
-    if (catalogSortSelect) {
-      catalogSortSelect.value = 'newest';
-    }
-    catalogSort = 'newest';
-    applyFilters(true);
-    document.querySelector('#products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+function jumpToCatalogWithSort(targetSort = 'newest') {
+  resetAllFiltersWithoutApply();
+  catalogSort = targetSort;
+  syncSidebarInputs();
+  syncActiveCategoryPills();
+  syncActiveVisualCards();
+  syncActiveFilterChips();
+  applyFilters(true);
+  document.querySelector('#products')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+document.querySelector('#bestSellersSection .section-link-more')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  jumpToCatalogWithSort('bestseller');
+});
+
+document.querySelector('#newArrivalsSection .section-link-more')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  jumpToCatalogWithSort('newest');
+});
 
 if (catalogSortSelect) {
   catalogSortSelect.addEventListener('change', (e) => {
     catalogSort = e.target.value;
     applyFilters(true);
-  });
-}
-
-if (searchBtn) {
-  searchBtn.addEventListener('click', (e) => {
-    e.preventDefault();
-    applyFilters();
   });
 }
 
@@ -1697,15 +1763,23 @@ async function init() {
     setupMobileDrawerInteractions();
     setupMobileFilterSidebar();
     syncSidebarInputs();
-    applyFilters(true);
+    applyFilters(false);
     initCartDrawer();
     initBirthdayModal();
     initCheckoutWorkflow();
     initMyOrdersWorkflow();
 
-    // Tự động xử lý điều hướng khi bấm Mua Ngay hoặc Giỏ Hàng từ trang Chi Tiết
+    // Tự động xử lý điều hướng từ trang phụ (Mua ngay, Giỏ hàng, hoặc focus Tìm kiếm)
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('openCheckout') === 'true') {
+    if (urlParams.get('focusSearch') === 'true' && searchInput) {
+      urlParams.delete('focusSearch');
+      const cleanedQuery = urlParams.toString();
+      window.history.replaceState({}, document.title, cleanedQuery ? `${window.location.pathname}?${cleanedQuery}` : window.location.pathname);
+      setTimeout(() => {
+        searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        searchInput.focus();
+      }, 200);
+    } else if (urlParams.get('openCheckout') === 'true') {
       window.history.replaceState({}, document.title, window.location.pathname);
       setTimeout(() => {
         openCheckoutModal();
