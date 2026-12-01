@@ -7,10 +7,18 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) {
+  throw new Error('Thiếu DATABASE_URL trong môi trường. Không thể chạy seed.');
+}
+if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
+  throw new Error('Chặn chạy seed mặc định trên môi trường production (đặt ALLOW_PROD_SEED=true nếu thực sự cần).');
+}
+
 const prisma = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.DATABASE_URL || 'mysql://36iJMwsnLSJJmsy.root:vedxEqS7BNS5s1mP@gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000/shop_hoa_db?sslaccept=strict'
+      url: DATABASE_URL
     }
   }
 });
@@ -20,9 +28,17 @@ async function main() {
 
   // 1. TÀI KHOẢN MẪU (Bcrypt Salt 10)
   console.log('--- 1. Nạp tài khoản Admin, Staff, Customer ---');
-  const adminPass = await bcrypt.hash('admin123', 10);
-  const staffPass = await bcrypt.hash('staff123', 10);
-  const custPass = await bcrypt.hash('123456', 10);
+  const isProd = process.env.NODE_ENV === 'production';
+  const rawAdminPass = process.env.SEED_ADMIN_PASSWORD || (isProd ? '' : 'admin123');
+  const rawStaffPass = process.env.SEED_STAFF_PASSWORD || (isProd ? '' : 'staff123');
+  const rawCustPass = process.env.SEED_CUSTOMER_PASSWORD || (isProd ? '' : '123456');
+  if (isProd && ([rawAdminPass, rawStaffPass, rawCustPass].some(p => !p || p.length < 12))) {
+    throw new Error('Trong production phải cấu hình SEED_ADMIN_PASSWORD, SEED_STAFF_PASSWORD, SEED_CUSTOMER_PASSWORD tối thiểu 12 ký tự.');
+  }
+
+  const adminPass = await bcrypt.hash(rawAdminPass, 10);
+  const staffPass = await bcrypt.hash(rawStaffPass, 10);
+  const custPass = await bcrypt.hash(rawCustPass, 10);
 
   const defaultUsers = [
     {

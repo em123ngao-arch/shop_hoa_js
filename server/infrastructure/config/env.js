@@ -50,11 +50,44 @@ if (process.env.NODE_ENV === 'production' && parsedAppBaseUrl.protocol !== 'http
   throw new Error('APP_BASE_URL phải dùng HTTPS trong môi trường production.');
 }
 
-if (!JWT_SECRET || JWT_SECRET.length < 32) {
-  throw new Error('JWT_SECRET phải được cấu hình riêng và có tối thiểu 32 ký tự.');
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const PLACEHOLDER_RE = /^(?:CHANGE_ME|your_|replace_with_|example)/i;
+const KNOWN_LEAKED_SECRETS = new Set([
+  'shophoa_super_secret_jwt_key_2026_production_secure_token_random_xyz99',
+  'sepay_webhook_secret_key_2026',
+  'shophoa_sepay_webhook_secret_key_2026',
+  'KICOQDFDEVBTMUN8B4NAMLIKVLRS4RBJDE6TFUFGMD2WEZHPLY6MBQGOLI01RCYP'
+]);
+
+const isMissingOrWeakSecret = (value, minLength = 1) => {
+  const clean = String(value || '').trim();
+  return !clean || clean.length < minLength || PLACEHOLDER_RE.test(clean) || KNOWN_LEAKED_SECRETS.has(clean);
+};
+
+if (!JWT_SECRET || JWT_SECRET.length < 32 || (IS_PRODUCTION && isMissingOrWeakSecret(JWT_SECRET, 32))) {
+  throw new Error('JWT_SECRET phải được cấu hình riêng, không dùng khóa mẫu công khai và có tối thiểu 32 ký tự.');
 }
-if (!DATABASE_URL) {
-  throw new Error('DATABASE_URL chưa được cấu hình. Máy chủ không thể khởi chạy an toàn.');
+if (!DATABASE_URL || (IS_PRODUCTION && PLACEHOLDER_RE.test(DATABASE_URL))) {
+  throw new Error('DATABASE_URL chưa được cấu hình hợp lệ. Máy chủ không thể khởi chạy an toàn.');
+}
+
+const SEPAY_LIVE_ENABLED = String(process.env.SEPAY_LIVE_ENABLED || '').toLowerCase() === 'true';
+const SEPAY_API_TOKEN = String(process.env.SEPAY_API_TOKEN || '').trim();
+const SEPAY_WEBHOOK_API_KEY = String(process.env.SEPAY_WEBHOOK_API_KEY || '').trim();
+const SEPAY_ACCOUNT_NUMBER = String(process.env.SEPAY_ACCOUNT_NUMBER || '').trim();
+const SEPAY_BANK_CODE = String(process.env.SEPAY_BANK_CODE || '').trim();
+const SEPAY_ACCOUNT_HOLDER = String(process.env.SEPAY_ACCOUNT_HOLDER || '').trim();
+
+if (IS_PRODUCTION && SEPAY_LIVE_ENABLED) {
+  if (
+    isMissingOrWeakSecret(SEPAY_API_TOKEN, 16) ||
+    isMissingOrWeakSecret(SEPAY_WEBHOOK_API_KEY, 24) ||
+    isMissingOrWeakSecret(SEPAY_ACCOUNT_NUMBER, 4) ||
+    isMissingOrWeakSecret(SEPAY_BANK_CODE, 2) ||
+    isMissingOrWeakSecret(SEPAY_ACCOUNT_HOLDER, 2)
+  ) {
+    throw new Error('SEPAY_LIVE_ENABLED=true trong production nhưng thiếu hoặc còn dùng khóa/tài khoản SePay mẫu.');
+  }
 }
 
 export const env = {
@@ -64,12 +97,12 @@ export const env = {
   JWT_SECRET,
   JWT_EXPIRES_IN: '24h',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-  SEPAY_API_TOKEN: process.env.SEPAY_API_TOKEN || 'KICOQDFDEVBTMUN8B4NAMLIKVLRS4RBJDE6TFUFGMD2WEZHPLY6MBQGOLI01RCYP',
-  SEPAY_LIVE_ENABLED: process.env.SEPAY_LIVE_ENABLED !== 'false',
-  SEPAY_WEBHOOK_API_KEY: process.env.SEPAY_WEBHOOK_API_KEY || 'sepay_webhook_secret_key_2026',
-  SEPAY_ACCOUNT_NUMBER: process.env.SEPAY_ACCOUNT_NUMBER || '70207003455',
-  SEPAY_BANK_CODE: process.env.SEPAY_BANK_CODE || 'Sacombank',
-  SEPAY_ACCOUNT_HOLDER: process.env.SEPAY_ACCOUNT_HOLDER || 'NGUYEN DUY BAO',
+  SEPAY_API_TOKEN,
+  SEPAY_LIVE_ENABLED,
+  SEPAY_WEBHOOK_API_KEY,
+  SEPAY_ACCOUNT_NUMBER,
+  SEPAY_BANK_CODE,
+  SEPAY_ACCOUNT_HOLDER,
   PENDING_PAYMENT_TTL_MINUTES: Number(process.env.PENDING_PAYMENT_TTL_MINUTES) || 30,
   DELIVERY_STORE_LAT: Number(process.env.DELIVERY_STORE_LAT ?? 10.7744),
   DELIVERY_STORE_LNG: Number(process.env.DELIVERY_STORE_LNG ?? 106.63412),
@@ -83,6 +116,12 @@ export const env = {
   MAIL_FROM: process.env.MAIL_FROM || '',
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
   CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || '',
-  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || ''
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || '',
+  CRON_SECRET: String(process.env.CRON_SECRET || '').trim(),
+  ALERT_WEBHOOK_URL: String(process.env.ALERT_WEBHOOK_URL || '').trim(),
+  SHOP_OPEN_HOUR: Number(process.env.SHOP_OPEN_HOUR ?? 8),
+  SHOP_CLOSE_HOUR: Number(process.env.SHOP_CLOSE_HOUR ?? 21),
+  EXPRESS_CUTOFF_HOUR: Number(process.env.EXPRESS_CUTOFF_HOUR ?? 18),
+  MAX_ORDERS_PER_DELIVERY_SLOT: Math.max(0, Number(process.env.MAX_ORDERS_PER_DELIVERY_SLOT ?? 20))
 };
 
