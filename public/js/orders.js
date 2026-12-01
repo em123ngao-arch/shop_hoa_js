@@ -245,7 +245,7 @@ document.addEventListener('visibilitychange', () => {
           updateTabCountBadges();
           applyFiltersAndRender();
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }
   }
 });
@@ -476,8 +476,8 @@ function renderOrdersList(orders = []) {
         </div>
         <h3>${isGuestInitial ? 'Tra Cứu Tiến Độ Đơn Hàng' : 'Không Tìm Thấy Đơn Hàng Phù Hợp'}</h3>
         <p>${isGuestInitial
-          ? 'Nhập Mã đơn hàng (VD: DH...) và Số điện thoại đặt hàng ở biểu mẫu phía trên để xem trạng thái đơn hoặc quét lại mã VietQR thanh toán.'
-          : 'Hiện không có đơn hoa nào khớp với bộ lọc hoặc từ khóa bạn vừa nhập. Hãy khám phá ngay các bộ sưu tập hoa mới nhất!'}</p>
+        ? 'Nhập Mã đơn hàng (VD: DH...) và Số điện thoại đặt hàng ở biểu mẫu phía trên để xem trạng thái đơn hoặc quét lại mã VietQR thanh toán.'
+        : 'Hiện không có đơn hoa nào khớp với bộ lọc hoặc từ khóa bạn vừa nhập. Hãy khám phá ngay các bộ sưu tập hoa mới nhất!'}</p>
         <a href="./index.html#products" class="btn-explore-flowers">
           <span>Khám Phá Mẫu Hoa Ngay</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -548,8 +548,8 @@ function renderOrdersList(orders = []) {
       paymentBadge = String(order.paymentStatus || '').toLowerCase() === 'partially_paid'
         ? `<span class="payment-status-pill cod">Đã trả trước ${formatPrice(order.amountReceived || 0)} • còn thu ${formatPrice(order.amountToCollectAtDelivery || 0)}</span>`
         : (isPaid
-        ? `<span class="payment-status-pill paid"><span class="pulse-indicator"></span>SePay (Đã Thanh Toán)</span>`
-        : `<span class="payment-status-pill unpaid"><span class="pulse-indicator"></span>SePay (Chờ Quét QR)</span>`);
+          ? `<span class="payment-status-pill paid"><span class="pulse-indicator"></span>SePay (Đã Thanh Toán)</span>`
+          : `<span class="payment-status-pill unpaid"><span class="pulse-indicator"></span>SePay (Chờ Quét QR)</span>`);
     } else {
       paymentBadge = isPaid
         ? `<span class="payment-status-pill paid">COD (Đã Thu Tiền)</span>`
@@ -1516,9 +1516,9 @@ async function openSepayQrModal(order) {
   if (localPlaceholder) localPlaceholder.classList.toggle('hidden', !config.simulationOnly);
   if (amountEl) amountEl.textContent = formatPrice(totalAmount);
   if (contentEl) contentEl.textContent = paymentContent;
-      if (pollingText) pollingText.textContent = config.simulationOnly
-        ? `LOCAL MOCK: ${formatPrice(totalAmount)} — không chuyển tiền thật.`
-        : `Đang kiểm tra mã thanh toán ${paymentContent}...`;
+  if (pollingText) pollingText.textContent = config.simulationOnly
+    ? `LOCAL MOCK: ${formatPrice(totalAmount)} — không chuyển tiền thật.`
+    : `Đang kiểm tra mã thanh toán ${paymentContent}...`;
 
   // Xóa interval polling cũ nếu có
   if (currentPollingInterval) clearInterval(currentPollingInterval);
@@ -1609,8 +1609,9 @@ async function openSepayQrModal(order) {
           handlePaymentSuccess(data.order || order);
           return;
         }
-        if (pollingText) pollingText.innerHTML = '<span style="color: #D97706; font-weight: 600;">⏳ Đang chờ giao dịch từ ngân hàng Sacombank...</span>';
-        showToast('Hệ thống đang chờ ngân hàng Sacombank xử lý. Quá trình này thường mất từ 5–30 giây, bạn vui lòng đợi trong giây lát.', 'info');
+        const bankLabel = escapeHTML(currentSepayConfig?.bankCode || 'ngân hàng');
+        if (pollingText) pollingText.innerHTML = `<span style="color: #D97706; font-weight: 600;">⏳ Đang chờ giao dịch từ ${bankLabel}...</span>`;
+        showToast(`Hệ thống đang chờ ${currentSepayConfig?.bankCode || 'ngân hàng'} xử lý. Quá trình này thường mất từ 5–30 giây, bạn vui lòng đợi trong giây lát.`, 'info');
       } catch (err) {
         showToast('Chưa thể kết nối đối soát lúc này, vui lòng thử lại sau giây lát.', 'warning');
       } finally {

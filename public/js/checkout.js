@@ -16,6 +16,30 @@ import { createDeliveryPinMap } from './delivery-map.js?v=20261115_google_maps_v
 
 let currentSepayConfig = null;
 
+/** Phát âm thanh xác nhận thanh toán nội bộ bằng Web Audio API (không phụ thuộc CDN ngoài). */
+function playPaymentSuccessChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.11 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.26);
+    });
+    setTimeout(() => ctx.close?.().catch(() => { }), 700);
+  } catch { }
+}
+
 async function fetchSepayConfig() {
   const res = await fetch('/api/sepay/config');
   if (!res.ok) {
@@ -387,7 +411,7 @@ export function openCheckoutModal(options = {}) {
   // Mở modal
   modal.classList.remove('hidden');
   requestAnimationFrame(() => {
-    initializeCheckoutDeliveryMap().catch(() => {});
+    initializeCheckoutDeliveryMap().catch(() => { });
     checkoutDeliveryMap?.invalidateSize();
   });
 }
@@ -945,11 +969,7 @@ export function initCheckoutWorkflow() {
           }
           if (statusPill) statusPill.innerHTML = '<span style="color: #108474; font-weight: 700;">✓ Đã xác nhận khoản SePay. Đang hoàn tất đơn...</span>';
           showToast('Đã xác nhận khoản thanh toán trực tuyến.', 'success');
-          try {
-            const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-            audio.volume = 0.3;
-            audio.play().catch(() => { });
-          } catch (e) { }
+          playPaymentSuccessChime();
 
           const completedOrder = data.order || {
             ...currentDraftOrder,
@@ -963,8 +983,9 @@ export function initCheckoutWorkflow() {
         }
 
         // Nếu ngân hàng chưa ghi nhận tiền
-        if (statusPill) statusPill.innerHTML = '<span style="color: #D97706; font-weight: 600;">⏳ Đang chờ giao dịch từ ngân hàng Sacombank...</span>';
-        showToast('Hệ thống đang chờ ngân hàng Sacombank ghi nhận. Nếu bạn vừa chuyển tiền, vui lòng đợi từ 5–30 giây.', 'info');
+        const bankLabel = currentSepayConfig?.bankCode || 'ngân hàng';
+        if (statusPill) statusPill.innerHTML = `<span style="color: #D97706; font-weight: 600;">⏳ Đang chờ giao dịch từ ${bankLabel}...</span>`;
+        showToast(`Hệ thống đang chờ ${bankLabel} ghi nhận. Nếu bạn vừa chuyển tiền, vui lòng đợi từ 5–30 giây.`, 'info');
       } catch (err) {
         showToast('Chưa thể kết nối với cổng đối soát, hệ thống sẽ tự động thử lại trong giây lát.', 'warning');
       } finally {
@@ -1170,13 +1191,7 @@ async function showSepayQrStep(order) {
 
         if (statusPill) statusPill.innerHTML = '<span style="color: #108474; font-weight: 700;">✓ Đã xác nhận khoản SePay. Đang hoàn tất đơn...</span>';
         showToast('Đã xác nhận khoản thanh toán trực tuyến.', 'success');
-
-        // Bọc âm thanh trong try/catch tránh bị chặn bởi Autoplay Policy
-        try {
-          const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-          audio.volume = 0.3;
-          audio.play().catch(() => { });
-        } catch (e) { }
+        playPaymentSuccessChime();
 
         const completedOrder = data.order || {
           ...order,

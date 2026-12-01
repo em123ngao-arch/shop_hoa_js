@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /index.html
+Allow: /detail.html
+Allow: /policies.html
+Disallow: /admin.html
+Disallow: /orders.html
+Disallow: /delivery-quote.html
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /forgot-password.html
+Disallow: /reset-password.html
+Disallow: /api/
+
+Sitemap: /sitemap.xml

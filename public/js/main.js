@@ -19,6 +19,27 @@ import {
   toggleWishlistStorage
 } from './storage.js';
 import { formatPrice, renderStars, showToast, updateCartBadge, renderHeaderAuth, updateWishlistBadge, escapeHTML } from './utils.js';
+
+function safeMainMediaUrl(value, fallback = './images/300.webp') {
+  const candidate = String(value || '').trim();
+  if (/^(?:\/|\.\/)(?!\/)/.test(candidate)) return escapeHTML(candidate);
+  try {
+    const parsed = new URL(candidate, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return escapeHTML(candidate);
+  } catch { }
+  return fallback;
+}
+
+function safeMainLinkUrl(value, fallback = '#products') {
+  const candidate = String(value || '').trim();
+  if (!candidate) return fallback;
+  if (candidate.startsWith('#') || /^(?:\/|\.\/)(?!\/)/.test(candidate)) return escapeHTML(candidate);
+  try {
+    const parsed = new URL(candidate, window.location.origin);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return escapeHTML(candidate);
+  } catch { }
+  return fallback;
+}
 import {
   filterCatalogProducts,
   formatVoucherDisplay,
@@ -85,8 +106,8 @@ function renderCategories(categories) {
   // Duyệt qua từng danh mục và tạo nút
   categories.forEach(category => {
     categoryList.innerHTML += `
-      <button class="category-btn" data-category="${category.id}">
-        ${category.name}
+      <button class="category-btn" data-category="${escapeHTML(category.id)}">
+        ${escapeHTML(category.name)}
       </button>
     `;
   });
@@ -867,9 +888,12 @@ function createProductCardHtml(product, defaultBadge = '') {
     `;
   }
 
+  const safeProductId = escapeHTML(product.id);
+  const safeProductName = escapeHTML(product.name || '');
+  const safeProductImg = safeMainMediaUrl(product.image || product.image_url, './images/300.webp');
   const isFav = currentWishlist.includes(String(product.id));
   const heartBtnHtml = `
-    <button type="button" class="card-heart-btn ${isFav ? 'active' : ''}" data-id="${product.id}" title="${isFav ? 'Bỏ yêu thích' : 'Lưu mẫu hoa yêu thích'}" aria-label="Yêu thích">
+    <button type="button" class="card-heart-btn ${isFav ? 'active' : ''}" data-id="${safeProductId}" title="${isFav ? 'Bỏ yêu thích' : 'Lưu mẫu hoa yêu thích'}" aria-label="Yêu thích">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
       </svg>
@@ -877,14 +901,14 @@ function createProductCardHtml(product, defaultBadge = '') {
   `;
 
   return `
-    <div class="product-card" data-id="${product.id}">
+    <div class="product-card" data-id="${safeProductId}">
       <!-- KHUNG HÌNH ẢNH HOA CÓ CHIỀU SÂU -->
       <div class="product-image">
         <!-- Huy hiệu giảm giá (Chỉ hiện nếu có giá gốc) -->
         ${discountBadgeHtml}
 
-        <a href="./detail.html?id=${product.id}" class="product-img-link">
-          <img src="${product.image}" alt="${product.name}" loading="lazy">
+        <a href="./detail.html?id=${encodeURIComponent(product.id)}" class="product-img-link">
+          <img src="${safeProductImg}" alt="${safeProductName}" loading="lazy">
         </a>
 
         <!-- Nút Thả Tim Yêu Thích -->
@@ -896,9 +920,9 @@ function createProductCardHtml(product, defaultBadge = '') {
 
       <!-- THÔNG TIN HOA CĂN GIỮA THANH LỊCH (CHUẨN HOAHANDMADE.VN) -->
       <div class="product-info">
-        <a href="./detail.html?id=${product.id}">
-          <h3 class="product-title" title="${product.name}">
-            ${product.name}
+        <a href="./detail.html?id=${encodeURIComponent(product.id)}">
+          <h3 class="product-title" title="${safeProductName}">
+            ${safeProductName}
           </h3>
         </a>
 
@@ -910,7 +934,7 @@ function createProductCardHtml(product, defaultBadge = '') {
             <span class="price-val">${formatPrice(product.price)}</span>
             ${hasRealSale ? `<span class="was-price" style="display:inline; margin-left:4px; font-size:12px;">${formatPrice(product.originalPrice)}</span>` : ''}
           </div>
-          <button type="button" class="btn-quick-add add-cart" data-id="${product.id}" title="Thêm nhanh vào giỏ hàng" aria-label="Thêm vào giỏ">
+          <button type="button" class="btn-quick-add add-cart" data-id="${safeProductId}" title="Thêm nhanh vào giỏ hàng" aria-label="Thêm vào giỏ">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-2z"></path>
               <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -1227,15 +1251,22 @@ function initHeroSlider(banners = []) {
   slidesContainer.innerHTML = banners.map((banner, index) => {
     const isSale = banner.theme === 'sale';
     const ctaClass = isSale ? 'hero-cta hero-cta-sale' : 'hero-cta';
+    const safeTheme = escapeHTML(banner.theme || 'default');
+    const safeTag = escapeHTML(banner.tag || 'Bộ Sưu Tập Hoa Kẽm Nhung');
+    const safeTitle = escapeHTML(banner.title || banner.tenbanner || '');
+    const safeDesc = escapeHTML(banner.desc || '');
+    const safeLink = safeMainLinkUrl(banner.link || banner.link_url, '#products');
+    const safeCta = escapeHTML(banner.ctaText || 'Khám Phá Các Mẫu Hoa');
+    const safeImg = safeMainMediaUrl(banner.hinhbanner || banner.image_url || banner.image, './images/350.webp');
 
     return `
-      <div class="hero-slide ${index === 0 ? 'active' : ''}" data-index="${index}" data-theme="${banner.theme || 'default'}">
+      <div class="hero-slide ${index === 0 ? 'active' : ''}" data-index="${index}" data-theme="${safeTheme}">
         <div class="hero-text">
-          <span class="hero-tag">${banner.tag || 'Bộ Sưu Tập Hoa Kẽm Nhung'}</span>
-          <h1 class="hero-title">${banner.title || banner.tenbanner}</h1>
-          <p class="hero-desc">${banner.desc || ''}</p>
-          <a href="${banner.link || '#products'}" class="${ctaClass}" data-theme="${banner.theme || 'default'}">
-            <span>${banner.ctaText || 'Khám Phá Các Mẫu Hoa'}</span>
+          <span class="hero-tag">${safeTag}</span>
+          <h1 class="hero-title">${safeTitle}</h1>
+          <p class="hero-desc">${safeDesc}</p>
+          <a href="${safeLink}" class="${ctaClass}" data-theme="${safeTheme}">
+            <span>${safeCta}</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="5" y1="12" x2="19" y2="12"></line>
               <polyline points="12 5 19 12 12 19"></polyline>
@@ -1244,7 +1275,7 @@ function initHeroSlider(banners = []) {
         </div>
 
         <div class="hero-image-wrap">
-          <img src="${banner.hinhbanner || banner.image_url || banner.image || './images/350.webp'}" alt="${banner.tenbanner || banner.title || 'Hoa Kẽm Nhung'}" loading="eager" onerror="this.src='./images/350.webp'">
+          <img src="${safeImg}" alt="${safeTitle || 'Hoa Kẽm Nhung'}" loading="eager" onerror="this.src='./images/350.webp'">
         </div>
       </div>
     `;

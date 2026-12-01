@@ -1063,10 +1063,21 @@ function setupAdminLivePolling() {
   // Khởi tạo tập hợp mã đơn đã biết
   allOrders.forEach(o => knownOrderIds.add(String(o.id)));
   updateSidebarBadges();
+  let lastPulseSignature = '';
 
   adminPollTimer = setInterval(async () => {
+    if (document.visibilityState !== 'visible') return;
     try {
-      // 1. Kiểm tra đơn hàng mới ngầm
+      // 1. Kiểm tra tín hiệu nhẹ từ server trước khi kéo danh sách đơn đầy đủ
+      const pulseRes = await api.get('/api/admin/orders/pulse').catch(() => null);
+      const pulse = pulseRes?.data || null;
+      if (pulse?.signature && pulse.signature === lastPulseSignature) {
+        return;
+      }
+      if (pulse?.signature) {
+        lastPulseSignature = pulse.signature;
+      }
+
       const freshOrders = await fetchOrders();
       if (Array.isArray(freshOrders)) {
         const newlyArrived = freshOrders.filter(o => !knownOrderIds.has(String(o.id)));
@@ -1074,34 +1085,30 @@ function setupAdminLivePolling() {
           const first = newlyArrived[0];
           showToast(`🌸 Có ${newlyArrived.length} đơn hàng mới! #${first.orderCode || first.id} - ${formatPrice(first.totalAmount)}`, 'info');
           newlyArrived.forEach(o => knownOrderIds.add(String(o.id)));
-          allOrders = freshOrders;
-          updateSidebarBadges();
+        }
+        allOrders = freshOrders;
+        updateSidebarBadges();
 
-          // Tự động làm mới dữ liệu tab đang active
-          if (currentTab === 'dashboard') {
-            renderDashboard();
-          } else if (currentTab === 'orders') {
-            renderOrderSegmentedTabs();
-            renderOrdersTable();
-          }
-        } else {
-          allOrders = freshOrders;
-          updateSidebarBadges();
+        if (currentTab === 'dashboard') {
+          renderDashboard();
+        } else if (currentTab === 'orders') {
+          renderOrderSegmentedTabs();
+          renderOrdersTable();
         }
       }
 
-      // 2. Kiểm tra yêu cầu báo giá giao hàng ngầm
+      // 2. Kiểm tra yêu cầu báo giá giao hàng ngầm khi có thay đổi
       try {
         const dqRes = await api.get('/api/admin/delivery-quote-requests');
         allDeliveryQuoteRequests = dqRes.data || [];
         updateSidebarBadges();
-      } catch (e) {
+      } catch {
         // Bỏ qua lỗi mạng nền
       }
     } catch (err) {
       console.warn('Lỗi polling đơn hàng admin:', err);
     }
-  }, 15000); // Chu kỳ polling mỗi 15 giây
+  }, 15000); // Chu kỳ kiểm tra pulse nhẹ mỗi 15 giây khi tab hiển thị
 }
 
 // ==========================================================================
@@ -1346,18 +1353,19 @@ function renderProductsTable() {
       tulip: 'Tulip', 'huong-duong': 'Hướng dương', 'hoa-hong': 'Hoa hồng', 'mau-don': 'Mẫu đơn',
       'hoa-ly-cuc': 'Ly & Cúc', 'baby-lavender': 'Baby/Lavender', khac: 'Khác'
     };
-    const colorTagHtml = p.color ? `<span class="badge-pill" style="font-size: 10px; padding: 1px 6px; background: #FEF3C7; color: #92400E;">Màu ${colorLabelsAdmin[p.color] || p.color}</span>` : '';
-    const flowerTagHtml = (p.flowerType || p.flower_type) ? `<span class="badge-pill" style="font-size: 10px; padding: 1px 6px; background: #E0E7FF; color: #3730A3;">${flowerLabelsAdmin[p.flowerType || p.flower_type] || p.flowerType || p.flower_type}</span>` : '';
+    const colorTagHtml = p.color ? `<span class="badge-pill" style="font-size: 10px; padding: 1px 6px; background: #FEF3C7; color: #92400E;">Màu ${escapeHTML(colorLabelsAdmin[p.color] || p.color)}</span>` : '';
+    const flowerTagHtml = (p.flowerType || p.flower_type) ? `<span class="badge-pill" style="font-size: 10px; padding: 1px 6px; background: #E0E7FF; color: #3730A3;">${escapeHTML(flowerLabelsAdmin[p.flowerType || p.flower_type] || p.flowerType || p.flower_type)}</span>` : '';
+    const safeProdId = escapeHTML(p.id);
 
     return `
-      <tr data-id="${escapeHTML(p.id)}" style="${!isProdActive ? 'opacity: 0.72; background: #F8FAFC;' : ''}">
+      <tr data-id="${safeProdId}" style="${!isProdActive ? 'opacity: 0.72; background: #F8FAFC;' : ''}">
         <td>
           <img src="${safeAdminMediaUrl(p.image)}" alt="${escapeHTML(p.name)}" class="table-thumb" onerror="this.src='./images/300.webp'">
         </td>
         <td>
           <div class="table-title">${escapeHTML(p.name)}</div>
           <div class="table-subtitle" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-            <span>ID: #${escapeHTML(p.id)}</span>
+            <span>ID: #${safeProdId}</span>
             ${activeStatusBadge}
             ${colorTagHtml}
             ${flowerTagHtml}
@@ -1372,20 +1380,20 @@ function renderProductsTable() {
         <td>${originalPriceHtml}</td>
         <td>
           <div class="stock-stepper-wrap">
-            <button type="button" class="btn-stepper btn-stepper-minus" data-id="${p.id}" title="Giảm 1 kho">-</button>
-            <span class="stock-value ${stockBadgeClass}" id="stockVal-${p.id}">${stockNum}</span>
-            <button type="button" class="btn-stepper btn-stepper-plus" data-id="${p.id}" title="Tăng 1 kho">+</button>
+            <button type="button" class="btn-stepper btn-stepper-minus" data-id="${safeProdId}" title="Giảm 1 kho">-</button>
+            <span class="stock-value ${stockBadgeClass}" id="stockVal-${safeProdId}">${stockNum}</span>
+            <button type="button" class="btn-stepper btn-stepper-plus" data-id="${safeProdId}" title="Tăng 1 kho">+</button>
           </div>
           <div style="margin-top: 5px;">${stockStatusDot}</div>
         </td>
         <td><strong>${soldCountReal}</strong></td>
         <td style="text-align: right;">
           <div class="table-actions" style="justify-content: flex-end; gap: 4px;">
-            <button type="button" class="btn-action toggle-active-btn" data-id="${p.id}" style="${isProdActive ? 'color: #D97706; border-color: rgba(217,119,6,0.3);' : 'color: #059669; border-color: rgba(5,150,105,0.3);'}" title="${isProdActive ? 'Tạm ngừng kinh doanh mẫu này' : 'Mở bán lại mẫu hoa này'}">
+            <button type="button" class="btn-action toggle-active-btn" data-id="${safeProdId}" style="${isProdActive ? 'color: #D97706; border-color: rgba(217,119,6,0.3);' : 'color: #059669; border-color: rgba(5,150,105,0.3);'}" title="${isProdActive ? 'Tạm ngừng kinh doanh mẫu này' : 'Mở bán lại mẫu hoa này'}">
               ${isProdActive ? 'Ngừng bán' : 'Mở bán'}
             </button>
-            <button type="button" class="btn-action btn-action-edit edit-product-btn" data-id="${p.id}">Sửa</button>
-            <button type="button" class="btn-action btn-action-delete delete-product-btn" data-id="${p.id}">Xóa</button>
+            <button type="button" class="btn-action btn-action-edit edit-product-btn" data-id="${safeProdId}">Sửa</button>
+            <button type="button" class="btn-action btn-action-delete delete-product-btn" data-id="${safeProdId}">Xóa</button>
           </div>
         </td>
       </tr>
@@ -2034,7 +2042,7 @@ function initBannerCrud() {
       document.querySelector('#bannerDescInput').value = banner.desc || '';
       document.querySelector('#bannerOrderInput').value = banner.order ?? banner.display_order ?? 1;
       document.querySelector('#bannerActiveCheckbox').checked = Boolean(banner.active !== undefined ? banner.active : banner.is_active);
-      
+
       const sDate = banner.startDate || banner.start_date || '';
       const eDate = banner.endDate || banner.end_date || '';
 
@@ -2197,23 +2205,24 @@ function renderVouchersTable() {
       ? `<br><span style="font-size: 10.5px; color: #b45309; font-weight: 500;">(Chặn sale)</span>`
       : '';
 
+    const safeVId = escapeHTML(v.id);
     return `
-      <tr data-id="${escapeHTML(v.id)}">
+      <tr data-id="${safeVId}">
         <td><strong style="font-family: monospace; font-size: 14px; color: var(--color-primary); background: var(--color-primary-light); padding: 3px 8px; border-radius: 4px;">${escapeHTML(v.code)}</strong></td>
         <td><strong>${escapeHTML(voucherMeta.nameText)}</strong><br><span style="font-size: 12px; color: var(--text-muted);">${escapeHTML(voucherMeta.conditionText)}</span></td>
-        <td><span class="badge-pill badge-rose" style="font-weight: 800;">${discountDisplay}</span>${maxDiscountHint}</td>
+        <td><span class="badge-pill badge-rose" style="font-weight: 800;">${escapeHTML(discountDisplay)}</span>${maxDiscountHint}</td>
         <td>${v.minOrder > 0 ? formatPrice(v.minOrder) : '<span style="color: var(--text-muted);">Không giới hạn</span>'}${excludeHint}</td>
         <td><span class="badge-pill badge-blue">${typeLabel}</span><br><span style="font-size: 11px; color: var(--text-muted);">Dùng: ${v.usedCount || 0}/${v.usageLimit || '∞'}</span></td>
         <td>
           <label class="toggle-switch">
-            <input type="checkbox" class="voucher-active-toggle" data-id="${v.id}" ${v.active ? 'checked' : ''}>
+            <input type="checkbox" class="voucher-active-toggle" data-id="${safeVId}" ${v.active ? 'checked' : ''}>
             <span class="toggle-slider"></span>
           </label>
         </td>
         <td style="text-align: right;">
           <div class="table-actions" style="justify-content: flex-end;">
-            <button type="button" class="btn-action btn-action-edit edit-voucher-btn" data-id="${v.id}">Sửa</button>
-            <button type="button" class="btn-action btn-action-delete delete-voucher-btn" data-id="${v.id}">Xóa</button>
+            <button type="button" class="btn-action btn-action-edit edit-voucher-btn" data-id="${safeVId}">Sửa</button>
+            <button type="button" class="btn-action btn-action-delete delete-voucher-btn" data-id="${safeVId}">Xóa</button>
           </div>
         </td>
       </tr>
@@ -2915,11 +2924,11 @@ function initOrderManagement() {
           ? '<span style="color: #0284C7; font-weight: 700;">✓ Hoàn một phần (Partially Refunded)</span>'
           : (String(order.paymentStatus || '').toLowerCase() === 'partially_paid'
             ? '<span style="color: #B45309; font-weight: 700;">Đã trả trước một phần</span>'
-          : (isPaid
-            ? '<span style="color: #16a34a; font-weight: 700;">✓ Đã thanh toán (Paid)</span>'
-            : (isSepay
-              ? '<span style="color: #d97706; font-weight: 700;">Chờ khách chuyển khoản VietQR (SePay)</span>'
-              : '<span style="color: #d97706; font-weight: 700;">Đơn lịch sử thanh toán khi nhận (COD)</span>'))));
+            : (isPaid
+              ? '<span style="color: #16a34a; font-weight: 700;">✓ Đã thanh toán (Paid)</span>'
+              : (isSepay
+                ? '<span style="color: #d97706; font-weight: 700;">Chờ khách chuyển khoản VietQR (SePay)</span>'
+                : '<span style="color: #d97706; font-weight: 700;">Đơn lịch sử thanh toán khi nhận (COD)</span>'))));
       const paymentMethodText = order.paymentPlan === 'sepay_deposit'
         ? 'Trả trước 50% qua SePay, còn lại thu tiền mặt khi giao'
         : (order.paymentPlan === 'sepay_full' ? 'Chuyển khoản đủ qua SePay' : (isSepay ? 'Chuyển khoản SePay (đơn lịch sử)' : 'COD (đơn lịch sử)'));
@@ -3022,8 +3031,8 @@ function initOrderManagement() {
           <div style="border-top: 1px dashed var(--border-light); padding-top: 8px; margin-top: 8px;">
             <div><strong>Địa chỉ giao hoa:</strong> ${escapeHTML(order.address || '')}</div>
             ${Number.isFinite(Number(order.deliveryLatitude)) && Number.isFinite(Number(order.deliveryLongitude))
-              && order.deliveryLatitude !== null && order.deliveryLongitude !== null
-              ? `<div><strong>Phí khu vực:</strong> ${escapeHTML(order.deliveryZone || order.deliveryArea || 'Đã lưu theo đơn')} — ${Number(order.shippingFee || 0) === 0 ? 'Miễn phí' : formatPrice(order.shippingFee)}</div>
+          && order.deliveryLatitude !== null && order.deliveryLongitude !== null
+          ? `<div><strong>Phí khu vực:</strong> ${escapeHTML(order.deliveryZone || order.deliveryArea || 'Đã lưu theo đơn')} — ${Number(order.shippingFee || 0) === 0 ? 'Miễn phí' : formatPrice(order.shippingFee)}</div>
                  <div style="margin-top: 4px;"><strong>Tọa độ ghim:</strong> <span style="font-family: monospace; color: #108474; font-weight: 600;">${order.deliveryLatitude}, ${order.deliveryLongitude}</span></div>
                  <div style="margin: 6px 0;">
                    <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent(`${order.deliveryLatitude},${order.deliveryLongitude}`)}&amp;travelmode=driving" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:#E6F4F1;color:#108474;border:1px solid #A7F3D0;border-radius:6px;font-weight:700;text-decoration:none;">
@@ -3031,7 +3040,7 @@ function initOrderManagement() {
                      Mở ghim chỉ đường Google Maps
                    </a>
                  </div>`
-              : `<div><strong>Phí khu vực:</strong> ${escapeHTML(order.deliveryZone || order.deliveryArea || 'Chưa lưu vùng')} — ${Number(order.shippingFee || 0) === 0 ? 'Miễn phí' : formatPrice(order.shippingFee)}</div>`}
+          : `<div><strong>Phí khu vực:</strong> ${escapeHTML(order.deliveryZone || order.deliveryArea || 'Chưa lưu vùng')} — ${Number(order.shippingFee || 0) === 0 ? 'Miễn phí' : formatPrice(order.shippingFee)}</div>`}
             <div class="field-hint">Ghim do khách chọn để hỗ trợ điều hướng; xác nhận lại địa chỉ chữ và phường với khách trước khi xuất phát.</div>
             <div><strong>Hình thức thanh toán:</strong> ${paymentMethodText} &mdash; ${paymentStatusHtml}</div>
             ${order.paymentPlan === 'sepay_deposit' || order.paymentPlan === 'sepay_full' ? `
@@ -4304,20 +4313,28 @@ function renderUsersTable() {
     }
 
     const dateStr = u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : 'Mới tạo';
+    const isUserActive = u.isActive !== false && u.is_active !== false;
+    const statusBadge = isUserActive
+      ? ''
+      : ' <span class="badge-pill badge-rose" style="font-size: 10px; padding: 1px 6px;">Đã khóa</span>';
+    const safeUid = escapeHTML(u.id);
 
     return `
-      <tr data-id="${escapeHTML(u.id)}">
+      <tr data-id="${safeUid}" style="${!isUserActive ? 'opacity: 0.72; background: #FFF1F2;' : ''}">
         <td style="text-align: center;">${idx + 1}</td>
-        <td><strong>${escapeHTML(u.name || 'Người dùng')}</strong></td>
+        <td><strong>${escapeHTML(u.name || 'Người dùng')}</strong>${statusBadge}</td>
         <td><code>${escapeHTML(u.email)}</code></td>
         <td>${roleBadge}</td>
         <td>${dateStr}</td>
         <td style="text-align: right;">
-          <div class="table-actions" style="justify-content: flex-end;">
-            <button type="button" class="btn-action btn-action-edit edit-user-btn" data-id="${escapeHTML(u.id)}">
+          <div class="table-actions" style="justify-content: flex-end; gap: 4px;">
+            <button type="button" class="btn-action toggle-user-active-btn" data-id="${safeUid}" style="${isUserActive ? 'color: #D97706; border-color: rgba(217,119,6,0.3);' : 'color: #059669; border-color: rgba(5,150,105,0.3);'}">
+              ${isUserActive ? 'Khóa' : 'Mở khóa'}
+            </button>
+            <button type="button" class="btn-action btn-action-edit edit-user-btn" data-id="${safeUid}">
               Chỉnh Sửa
             </button>
-            <button type="button" class="btn-action btn-action-delete delete-user-btn" data-id="${escapeHTML(u.id)}">
+            <button type="button" class="btn-action btn-action-delete delete-user-btn" data-id="${safeUid}">
               Xóa
             </button>
           </div>
@@ -4392,8 +4409,29 @@ function initUserManagement() {
 
   if (table) {
     table.addEventListener('click', async (e) => {
+      const toggleActiveBtn = e.target.closest('.toggle-user-active-btn');
       const editBtn = e.target.closest('.edit-user-btn');
       const deleteBtn = e.target.closest('.delete-user-btn');
+
+      if (toggleActiveBtn) {
+        const id = toggleActiveBtn.dataset.id;
+        const user = allUsers.find(u => String(u.id) === String(id));
+        if (!user) return;
+        const nextActive = !(user.isActive !== false && user.is_active !== false);
+        toggleActiveBtn.disabled = true;
+        try {
+          await api.put(`/api/admin/users/${encodeURIComponent(id)}`, { isActive: nextActive });
+          showToast(nextActive ? `Đã mở khóa tài khoản ${user.email}` : `Đã khóa tài khoản ${user.email}`, 'success');
+          allUsers = await fetchAllUsers();
+          renderUsersTable();
+        } catch (err) {
+          const msg = err.response?.data?.error?.message || 'Không thể cập nhật trạng thái tài khoản!';
+          showToast(msg, 'error');
+        } finally {
+          toggleActiveBtn.disabled = false;
+        }
+        return;
+      }
 
       if (editBtn) {
         const id = editBtn.dataset.id;
@@ -4405,13 +4443,14 @@ function initUserManagement() {
         const id = deleteBtn.dataset.id;
         if (confirm('Bạn có chắc chắn muốn xóa tài khoản này khỏi hệ thống không?')) {
           try {
-            await api.delete(`/api/admin/users/${id}`);
+            await api.delete(`/api/admin/users/${encodeURIComponent(id)}`);
             showToast('Đã xóa tài khoản thành công!');
             allUsers = await fetchAllUsers();
             renderUsersTable();
           } catch (err) {
             console.error('Lỗi khi xóa tài khoản:', err);
-            showToast('Không thể xóa tài khoản!', 'error');
+            const msg = err.response?.data?.error?.message || 'Không thể xóa tài khoản!';
+            showToast(msg, 'error');
           }
         }
       }
@@ -4520,7 +4559,7 @@ async function renderDeliveryQuoteRequests() {
           <label>Ngày shop xác nhận<input name="deliveryDate" class="admin-input" type="date" value="${escapeHTML(request.deliveryDate || '')}" required></label>
           <label>Khung giờ shop xác nhận<select name="deliverySlot" class="admin-select" style="width:100%;">
             <option value="">Chọn khung giờ đã kiểm tra</option>
-            ${['Sáng (08:00 - 12:00)','Chiều (13:00 - 17:00)','Tối (18:00 - 21:00)','Hỏa tốc trong 2h'].map(slot => `<option value="${escapeHTML(slot)}" ${slot === chosenSlot ? 'selected' : ''}>${escapeHTML(slot)}</option>`).join('')}
+            ${['Sáng (08:00 - 12:00)', 'Chiều (13:00 - 17:00)', 'Tối (18:00 - 21:00)', 'Hỏa tốc trong 2h'].map(slot => `<option value="${escapeHTML(slot)}" ${slot === chosenSlot ? 'selected' : ''}>${escapeHTML(slot)}</option>`).join('')}
           </select></label>
           <label style="grid-column:1/-1;">Ghi chú báo cho khách<textarea name="shopNote" class="admin-textarea" rows="2" maxlength="1000" placeholder="Ghi rõ tuyến/hẻm và điều kiện giao"></textarea></label>
           <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;">
@@ -4562,9 +4601,11 @@ function initDeliveryQuoteManagement() {
     let payload = { action: button.dataset.dqAction };
     if (payload.action === 'quote') {
       const form = button.closest('.delivery-quote-admin-form');
-      payload = { action: 'quoted', shippingFee: Number(form?.elements.shippingFee.value),
+      payload = {
+        action: 'quoted', shippingFee: Number(form?.elements.shippingFee.value),
         deliveryDate: form?.elements.deliveryDate.value || '', deliverySlot: form?.elements.deliverySlot.value || '',
-        shopNote: form?.elements.shopNote.value.trim() || '' };
+        shopNote: form?.elements.shopNote.value.trim() || ''
+      };
       if (!form?.reportValidity()) return;
       if (!Number.isSafeInteger(payload.shippingFee) || payload.shippingFee < 0) {
         showToast('Nhập phí giao hợp lệ trước khi báo giá.', 'warning'); return;
@@ -4733,8 +4774,8 @@ function renderLogisticsOrdersTable(orders = []) {
           </div>
           <div style="font-size: 12px; margin-top: 2px;">
             ${order.paymentMethod === 'cod'
-              ? `Thu COD: <strong style="color: #D92D20;">${formatPrice(total)}</strong>`
-              : `<span style="color: #16A34A; font-weight: 600;">✓ SePay Đã Thu</span>`}
+        ? `Thu COD: <strong style="color: #D92D20;">${formatPrice(total)}</strong>`
+        : `<span style="color: #16A34A; font-weight: 600;">✓ SePay Đã Thu</span>`}
           </div>
         </td>
         <td>
