@@ -361,14 +361,20 @@ export function filterCatalogProducts(products = [], {
       return true;
     }
 
-    // Khop theo y dinh mau sac khi tim kiem (vi du 'hoa mau cam', 'hoa tone cam')
-    if (normalizedKeyword.includes('cam') && matchProductColor(product, 'cam')) return true;
-    if ((normalizedKeyword.includes('do') || normalizedKeyword.includes('red')) && matchProductColor(product, 'do')) return true;
-    if ((normalizedKeyword.includes('hong') || normalizedKeyword.includes('pink')) && matchProductColor(product, 'hong')) return true;
-    if (normalizedKeyword.includes('vang') && matchProductColor(product, 'vang')) return true;
-    if (normalizedKeyword.includes('tim') && matchProductColor(product, 'tim')) return true;
-    if (normalizedKeyword.includes('xanh') && matchProductColor(product, 'xanh')) return true;
-    if (normalizedKeyword.includes('trang') && matchProductColor(product, 'trang')) return true;
+    // Khop theo y dinh mau sac khi tim kiem theo nguyen tu (tranh 'mau don' khop nham mau 'do')
+    const keywordTokens = new Set(normalizedKeyword.split(/\s+/).filter(Boolean));
+    const colorKeywordMap = [
+      ['cam', ['cam', 'orange']],
+      ['do', ['do', 'red']],
+      ['hong', ['hong', 'pink']],
+      ['vang', ['vang', 'yellow']],
+      ['tim', ['tim', 'purple']],
+      ['xanh', ['xanh', 'blue']],
+      ['trang', ['trang', 'white']]
+    ];
+    if (colorKeywordMap.some(([colorKey, aliases]) => aliases.some(a => keywordTokens.has(a)) && matchProductColor(product, colorKey))) {
+      return true;
+    }
 
     return false;
   });
